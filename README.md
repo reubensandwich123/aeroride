@@ -26,7 +26,13 @@ The layout adapts to iPad in both orientations (compact header, step + lap-avera
 - When loading a workout on iOS, the file picker shows all files (iOS greys out `.fit` if filtered).
 
 ## Aero strength explained
-The extra resistance % added at a virtual speed of 50 km/h, scaled with speed²: at 30 setting → +4.8 % at 20 km/h, +10.8 % at 30, +19.2 % at 40, +30 % at 50, +43.2 % at 60. The Controls page shows this table live for your current base + aero, with presets Off / Gentle 15 / Normal 30 / Strong 45 / Sprint-heavy 60.
+The Suito's resistance % is the strength of its magnetic brake, and that brake already gets heavier on its own as the flywheel spins faster (a fixed % feels harder in a bigger gear or at higher cadence). So AeroRide adds only a small, **capped, linear** extra on top, driven by the **trainer's wheel speed** (gear × cadence):
+
+`extra = Aero strength × (wheel km/h − Starts above) / (50 − Starts above)`, limited to **Max extra**, 0 below *Starts above*.
+
+Defaults: Aero strength 10, Starts above 30 km/h, Max extra +15 % → base 6 gives 6 % at 25 km/h, 9 % at 35, 14 % at 45, 19 % at 55, max 21 %.
+
+Why not the original design: the first version raised resistance with *virtual speed calculated from power* (× speed²). That is a feedback loop — more resistance → more watts at the same cadence → higher virtual speed → more resistance — so in sprints it kept climbing until you were grinding. Following wheel speed can't feed back like that (more resistance only slows your cadence). The old behaviour is still selectable under *Aero follows* but not recommended.
 
 ## Suito prep (once)
 1. Update firmware with Elite's **Upgrado** app.
@@ -55,7 +61,7 @@ The Connect buttons need **Web Bluetooth**: open `index.html` in **Google Chrome
 
 ## Tuning
 - **Base %** – resistance when you're soft-pedalling. ↑/↓ keys = ±1 %.
-- **Aero strength** – *extra* % added at 50 km/h virtual speed (default 30). Resistance = base + aero × (v / 50 km/h)², capped 0–100 %. Raise it if sprints still spin out; lower it if tempo feels too heavy.
+- **Aero strength / Starts above / Max extra** – see *Aero strength explained*. Grinding in sprints → lower Aero strength or Max extra; spinning out → raise them.
 - **Headwind** raises the effective airspeed (so more resistance at the same speed). **Mass** (rider+bike) and **CdA** change how fast virtual speed builds.
 - **Response speed** (Controls page): scales the virtual bike's inertia. Road-realistic (1.0) takes ~5 s to add 8 % in a sprint and ~7 s to drop 8 % when you ease off; **Quick (0.35, default)** ~2 s / ~1.5 s; Snappy (0.2) ~1 s. Steady-state resistance is unchanged.
 - Rate limits: +20 %/s up, −10 %/s down. Commands go out at most every 250 ms, only if changed ≥ 0.5 %, plus a 2 s keep-alive.
