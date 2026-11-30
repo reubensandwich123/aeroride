@@ -36,12 +36,14 @@ The extra resistance % added at a virtual speed of 50 km/h, scaled with speed²:
 
 ## Using it
 1. **Connect Trainer** → pick the Suito. Debug log should show `0x01` replies to `0x00` (Request Control), `0x07` (Start) and `0x04` (Set Resistance).
-2. Optional: **Connect Power Meter** (any BLE Cycling Power device – pedals, crank, hub). While connected, its power and cadence **override** the trainer's. Falls back to the trainer if it drops out. If your Suito's *power meter link* is on, the **Power check** panel compares the crank power with what the trainer itself broadcasts (MATCH / DIFFERENT, difference in W and %, trainer shown as a dashed orange line on the chart). The *Resistance control uses* selector picks which of the two drives the speed/resistance model.
+2. Optional: **Connect Power Meter** (any BLE Cycling Power device – pedals, crank, hub). While connected, its power and cadence **override** the trainer's. Falls back to the trainer if it drops out. If your Suito's *power meter link* is on, the **Power check** panel compares the crank power with what the trainer itself broadcasts (MATCH / DIFFERENT, difference in W and %, trainer shown as a dashed orange line on the chart). The **Whole-activity average** card adds up power meter vs trainer over the ride (while the timer runs and both send) and shows both averages, kJ and the difference in W and %. The *Resistance control uses* selector picks which of the two drives the speed/resistance model.
 3. Optional: **Connect HR** (any BLE heart-rate strap/watch broadcasting HR).
 4. Press **Start** on the ride timer to begin recording. Pause/Resume works.
 5. **Finish & Save .FIT** stops the ride and downloads `AeroRide_<date>_<time>.fit` (1 Hz records: power, cadence, HR, virtual speed, virtual distance; plus lap/session/activity summary, sport = indoor cycling). Upload it to Strava, Garmin Connect, TrainingPeaks, etc. If you press *Stop & Disconnect* first, a banner offers the save. Closing the tab with an unsaved ride triggers a browser warning.
 
 ## Structured workouts (.FIT)
+Workout lap power, the target gauge and the recorded ride power use the **crank power meter** whenever it is sending (badge "crank PM"); they fall back to trainer power only if the meter is not connected or goes silent (badge "trainer").
+
 Use **Workout (.FIT file)** to load a FIT *workout* file (from TrainingPeaks, Garmin Connect, Intervals.icu, TrainerRoad exports, etc.). Repeats are expanded into individual steps/laps automatically. Set your **FTP** if the file uses %FTP targets.
 - **Start workout** also starts the ride timer/recording. It advances step by step on its own (beeps at the step change and for the last 3 s); open-ended steps wait for **Next lap**. **Skip to next lap** (big button under the countdown, the *Skip ⏭* toolbar button, or the **N** key) ends the current step early and starts the next one; the partial step is saved as a lap and marked *skipped* in the lap table. Double taps within 1 s are ignored.
 - Live tiles: current step, time left, power target (the **midpoint** of the step's power range, e.g. 343–419 W → 381 W, with your difference from it; colour shows ▲ above / ✔ inside / ▼ below the range), **this lap's average power**, **last lap's average power**, **sets** (e.g. 3 / 8, 5 to go), and workout time left. A lap table lists duration, average power and target hit/miss.
@@ -55,6 +57,7 @@ The Connect buttons need **Web Bluetooth**: open `index.html` in **Google Chrome
 - **Base %** – resistance when you're soft-pedalling. ↑/↓ keys = ±1 %.
 - **Aero strength** – *extra* % added at 50 km/h virtual speed (default 30). Resistance = base + aero × (v / 50 km/h)², capped 0–100 %. Raise it if sprints still spin out; lower it if tempo feels too heavy.
 - **Headwind** raises the effective airspeed (so more resistance at the same speed). **Mass** (rider+bike) and **CdA** change how fast virtual speed builds.
+- **Response speed** (Controls page): scales the virtual bike's inertia. Road-realistic (1.0) takes ~5 s to add 8 % in a sprint and ~7 s to drop 8 % when you ease off; **Quick (0.35, default)** ~2 s / ~1.5 s; Snappy (0.2) ~1 s. Steady-state resistance is unchanged.
 - Rate limits: +20 %/s up, −10 %/s down. Commands go out at most every 250 ms, only if changed ≥ 0.5 %, plus a 2 s keep-alive.
 
 ## Safety

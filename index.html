@@ -290,7 +290,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
       </div>
     </div>
     <div class="card hero" id="wkHero">
-      <div class="herohead"><div class="chead" style="margin:0">Lap average power</div><div class="herotgt" id="wkHeroTgt"></div></div>
+      <div class="herohead"><div class="chead" style="margin:0">Lap average power <span id="wkSrc" class="lagtag"></span></div><div class="herotgt" id="wkHeroTgt"></div></div>
       <div class="heronum"><span id="wkAvgV">--</span><small>W</small></div>
       <div id="wkGauge">
         <div id="gBand"></div><div id="gMid"></div><div id="gNow" title="current 3 s power"></div><div id="gNeedle"></div>
@@ -307,7 +307,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   </div>
 
   <div class="stats">
-    <div class="stat"><div class="sl">Power (3 s)</div><div class="sv" style="color:var(--pow)"><span id="mPow">--</span><small>W</small></div><div class="ss">&nbsp;</div></div>
+    <div class="stat"><div class="sl">Power (3 s)</div><div class="sv" style="color:var(--pow)"><span id="mPow">--</span><small>W</small></div><div class="ss" id="mPowS">&nbsp;</div></div>
     <div class="stat"><div class="sl">Cadence</div><div class="sv"><span id="mCad">--</span><small>rpm</small></div><div class="ss">&nbsp;</div></div>
     <div class="stat"><div class="sl">Heart rate</div><div class="sv" style="color:var(--hr)"><span id="mHR">--</span><small>bpm</small></div><div class="ss">&nbsp;</div></div>
     <div class="stat"><div class="sl">Resistance</div><div class="sv" style="color:var(--res)"><span id="mRes">--</span><small>%</small></div><div class="ss" id="mResS">&nbsp;</div></div>
@@ -357,6 +357,19 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
         </div>
         <div id="aeroEx" class="aeroex"></div>
         <p class="hint">Still spinning out in sprints → raise it. Tempo feels too heavy → lower it (or lower Base). Final resistance = base + aero extra, capped at 100 %, changing at most +20 %/s up and −10 %/s down.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chead">Response speed</div>
+      <div class="guide" style="border-top:none;padding-top:0">
+        <p>How quickly resistance follows when you <b>surge</b> or <b>ease off</b>. The aero resistance follows your virtual speed, and a real bike + rider (83 kg) takes several seconds to speed up or slow down. That feels like lag on a trainer, so this setting shrinks the virtual bike's inertia.</p>
+        <div class="chips">
+          <button class="chipbtn" data-set="resp" data-v="1">Road-realistic <b>~5 s / 7 s</b></button>
+          <button class="chipbtn" data-set="resp" data-v="0.6">Smooth <b>~3 s / 3 s</b></button>
+          <button class="chipbtn" data-set="resp" data-v="0.35">Quick <b>~2 s / 1.5 s</b></button>
+          <button class="chipbtn" data-set="resp" data-v="0.2">Snappy <b>~1 s / 1 s</b></button>
+        </div>
+        <p class="hint">Times are for an 8 % change after jumping from 200 W to 700 W (up), and after dropping from that sprint to 150 W (down), with base 6 / aero 30. Default: Quick. Steady-state resistance is the same for every setting — only how fast it gets there changes.</p>
       </div>
     </div>
     <div class="card">
@@ -413,6 +426,15 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     <div id="cmpNote"></div>
   </div>
   <div class="card">
+    <div class="chead">Whole-activity average <span style="font-weight:500;letter-spacing:0;text-transform:none">· counted while the ride timer runs and both are sending</span><span class="sp"></span><button id="actReset" style="padding:4px 12px;font-size:12px;min-height:0">Reset</button></div>
+    <div class="cmpgrid">
+      <div><div class="sl">Power meter avg</div><div class="cmpbig" style="color:var(--pow)"><span id="actPM">--</span><small>W</small></div><div class="ss" id="actPMs"></div></div>
+      <div><div class="sl">Trainer avg</div><div class="cmpbig" style="color:#ff9f5a"><span id="actTR">--</span><small>W</small></div><div class="ss" id="actTRs"></div></div>
+      <div><div class="sl">Difference</div><div class="cmpbig"><span id="actD">--</span></div><div class="ss" id="actDs"></div></div>
+    </div>
+    <div id="actV" style="font-size:20px;font-weight:800;margin-top:12px"></div>
+  </div>
+  <div class="card">
     <div class="chead">Power source for the speed / resistance model</div>
     <select id="selSrc"><option value="pm">Power meter</option><option value="trainer">Trainer power</option></select>
     <div class="hint" style="margin-top:8px">Both are always recorded for this comparison; this only chooses which one drives resistance.</div>
@@ -441,7 +463,7 @@ const G = 9.81, RHO = 1.2, V_REF = 50 / 3.6;
 const KEY = 'aeroride.v1';
 
 /* ---------- Settings ---------- */
-const DEFAULTS = { base: 6, aero: 30, wind: 0, mass: 83, cda: 0.30, crr: 0.004, src: 'pm', ftp: 200 };
+const DEFAULTS = { base: 6, aero: 30, wind: 0, mass: 83, cda: 0.30, crr: 0.004, src: 'pm', ftp: 200, resp: 0.35 };
 function loadSettings() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
@@ -452,7 +474,7 @@ function loadSettings() {
   }
   o.base = clamp(o.base, 0, 100); o.aero = clamp(o.aero, 0, 80);
   if (o.src !== 'trainer') o.src = 'pm';
-  o.ftp = clamp(o.ftp, 50, 600);
+  o.ftp = clamp(o.ftp, 50, 600); o.resp = clamp(o.resp, 0.1, 1);
   o.mass = clamp(o.mass, 30, 200); o.cda = clamp(o.cda, 0.1, 0.8); o.crr = clamp(o.crr, 0.001, 0.02);
   return o;
 }
@@ -488,7 +510,11 @@ const rec = { records: [], events: [], laps: [], startTs: 0, acc: 0 };   // ride
 const ctl = { cur: S.base, aeroPct: 0, lastSendT: 0, lastRes: -100, lastSentDesc: '' };
 function forceResend() { ctl.lastSendT = 0; ctl.lastRes = -100; }
 
-const cmp = { pm: [], tr: [] };   // last 30 s of power from the power meter / from the trainer
+const cmp = { pm: [], tr: [] };
+const act = { t: 0, pm: 0, tr: 0 };   // whole-activity paired sums (W·s) while the ride timer runs   // last 30 s of power from the power meter / from the trainer
+function crankFresh(now) { return PM.connected && cmp.pm.length > 0 && now - cmp.pm[cmp.pm.length - 1].t < 3000; }
+function wkPowerNow(now) { return crankFresh(now) ? cmp.pm[cmp.pm.length - 1].p : (now - R.lastPowerT < 3000 ? R.power : null); }   // crank first, trainer fallback
+function wkPower3s(now) { return crankFresh(now) ? cmpAvg(cmp.pm, 3000) : avgPower3s(); }
 const cmpAvg = (a, ms) => { const now = performance.now(), x = a.filter(s => now - s.t <= ms); return x.length ? x.reduce((q, s) => q + s.p, 0) / x.length : null; };
 function onBikeData(d, from) {
   const now = performance.now();
@@ -846,7 +872,7 @@ function pushRecord() {
   const now = performance.now();
   rec.records.push({
     ts: Date.now(),
-    p: now - R.lastPowerT < 3000 ? Math.round(R.power) : null,
+    p: (wp => wp == null ? null : Math.round(wp))(wkPowerNow(now)),
     c: R.cadence != null && now - R.lastCadT < 3000 ? Math.round(R.cadence) : null,
     h: R.hr != null && now - R.lastHrT < 5000 ? R.hr : null,
     v: R.v, d: R.dist
@@ -937,7 +963,7 @@ async function keepAwake(on) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && R.timer.running) keepAwake(true); });
 
-function resetRecording() { rec.laps = []; resetWorkoutProgress(); rec.records = []; rec.events = []; rec.startTs = 0; rec.acc = 0; R.dist = 0; R.timer.running = false; R.timer.elapsed = 0; $('btnTimer').textContent = 'Start'; }
+function resetRecording() { act.t = 0; act.pm = 0; act.tr = 0; rec.laps = []; resetWorkoutProgress(); rec.records = []; rec.events = []; rec.startTs = 0; rec.acc = 0; R.dist = 0; R.timer.running = false; R.timer.elapsed = 0; $('btnTimer').textContent = 'Start'; }
 function setTimerRunning(run) {
   if (run === R.timer.running) return;
   R.timer.running = run;
@@ -985,7 +1011,7 @@ function integrateSpeed(P, dt) {
     const Fr = m * G * S.crr;
     const vr = v + w;
     const Fa = 0.5 * RHO * S.cda * vr * Math.abs(vr);
-    v = Math.max(0, v + (Fd - Fr - Fa) / m * h);
+    v = Math.max(0, v + (Fd - Fr - Fa) / (m * S.resp) * h);   // S.resp scales virtual inertia: 1 = real road, lower = faster response
   }
   R.v = v;
 }
@@ -999,6 +1025,9 @@ function tick() {
     R.timer.elapsed += dt; R.dist += R.v * dt; rec.acc += dt;
     while (rec.acc >= 1) { rec.acc -= 1; pushRecord(); }
     if (W.active) tickWorkout(dt, now);
+    if (PM.connected && crankFresh(now) && cmp.tr.length && now - cmp.tr[cmp.tr.length - 1].t < 3000) {
+      act.t += dt; act.pm += cmp.pm[cmp.pm.length - 1].p * dt; act.tr += cmp.tr[cmp.tr.length - 1].p * dt;
+    }
   }
 
   const noPower = (now - R.lastPowerT > 3000);
@@ -1047,7 +1076,7 @@ function render(now, noPower) {
   $('vHR').textContent = (R.hr != null && now - R.lastHrT < 5000) ? R.hr : '--';
   $('vRes').textContent = ctl.cur.toFixed(1);
   $('sRes').textContent = `base ${S.base.toFixed(0)} + aero ${ctl.aeroPct.toFixed(1)}`;
-  $('mPow').textContent = $('vPow').textContent; $('mCad').textContent = $('vCad').textContent;
+  { const w3 = wkPower3s(now); $('mPow').textContent = w3 == null ? '--' : Math.round(w3); $('mPowS').textContent = crankFresh(now) ? 'crank power meter' : (PM.connected ? 'PM silent → trainer' : 'trainer (no PM)'); } $('mCad').textContent = $('vCad').textContent;
   $('mHR').textContent = $('vHR').textContent; $('mRes').textContent = $('vRes').textContent; $('mResS').textContent = $('sRes').textContent;
   renderCompare(); renderWorkout(now);
   $('timer').textContent = fmtTime(R.timer.elapsed);
@@ -1090,6 +1119,18 @@ function syncControls() {
 }
 
 function renderCompare() {
+  if (act.t >= 1) {
+    const a = act.pm / act.t, b = act.tr / act.t, d = b - a, pct = a > 0 ? d / a * 100 : 0;
+    $('actPM').textContent = Math.round(a); $('actTR').textContent = Math.round(b);
+    $('actPMs').textContent = (act.pm / 1000).toFixed(0) + ' kJ'; $('actTRs').textContent = (act.tr / 1000).toFixed(0) + ' kJ';
+    $('actD').textContent = (d >= 0 ? '+' : '') + d.toFixed(1) + ' W'; $('actDs').textContent = (pct >= 0 ? '+' : '') + pct.toFixed(1) + ' % · over ' + fmtTime(act.t);
+    const ok = Math.abs(d) <= Math.max(3, 0.02 * a);
+    $('actV').textContent = ok ? '✔ Over the activity the trainer matches the crank power meter' : (d > 0 ? '▲ Trainer reads higher than the crank power meter on average' : '▼ Trainer reads lower than the crank power meter on average');
+    $('actV').style.color = ok ? 'var(--ok)' : 'var(--warn)';
+  } else {
+    ['actPM', 'actTR', 'actD'].forEach(id => $(id).textContent = '--'); ['actPMs', 'actTRs', 'actDs'].forEach(id => $(id).textContent = '');
+    $('actV').textContent = 'Start the ride timer with both the trainer and the power meter connected.'; $('actV').style.color = 'var(--dim)';
+  }
   const pm5 = cmpAvg(cmp.pm, 5000), tr5 = cmpAvg(cmp.tr, 5000), pm30 = cmpAvg(cmp.pm, 30000), tr30 = cmpAvg(cmp.tr, 30000);
   $('cmpPM').textContent = pm5 == null ? '--' : Math.round(pm5);
   $('cmpTR').textContent = tr5 == null ? '--' : Math.round(tr5);
@@ -1128,6 +1169,7 @@ function initUI() {
   $('wkStart').onclick = startWorkout;
   $('wkNext').onclick = skipLap;
   $('wkSkip').onclick = skipLap;
+  $('actReset').onclick = () => { act.t = 0; act.pm = 0; act.tr = 0; };
   $('wkStop').onclick = () => { if (W.active) { endStep(); W.active = false; W.done = true; log('Workout ended manually'); } };
   document.querySelectorAll('.chipbtn').forEach(b => b.addEventListener('click', () => {
     S[b.dataset.set] = +b.dataset.v; saveSettings(); syncControls();
@@ -1330,7 +1372,8 @@ function endStep(skipped) {
 function tickWorkout(dt, now) {
   const s = W.steps[W.idx]; if (!s) return;
   W.stepT += dt; W.stepD += R.v * dt;
-  if (now - R.lastPowerT < 3000) { W.psum += R.power * dt; W.pT += dt; W.maxP = Math.max(W.maxP, R.power); }
+  const wp = wkPowerNow(now);
+  if (wp != null) { W.psum += wp * dt; W.pT += dt; W.maxP = Math.max(W.maxP, wp); }
   if (s.type === 'time') {
     const rem = s.durS - W.stepT, c = Math.ceil(rem);
     if (c <= 3 && c >= 1 && c !== W.cd) { W.cd = c; beep(660, 80); }
@@ -1356,6 +1399,7 @@ async function loadWorkoutFile(file) {
 const INT_COL = { 'Warm-up': '#60a5fa', 'Cool-down': '#60a5fa', 'Active': '#fbbf24', 'Interval': '#f87171', 'Rest': '#34d399', 'Recovery': '#34d399', 'Other': '#94a3b8' };
 let dotsKey = '';
 function renderWorkout(now) {
+  { const cf = crankFresh(performance.now()); $('wkSrc').textContent = cf ? 'crank PM' : 'trainer'; $('wkSrc').style.background = cf ? '#14532d' : '#7c2d12'; $('wkSrc').title = cf ? 'Lap power from the crank power meter' : 'Power meter not sending — using trainer power'; }
   const has = W.steps.length > 0;
   const tot = W.steps.reduce((a, s) => a + (s.durS || 0), 0);
   $('wkName').textContent = has ? W.name : 'No workout';
@@ -1397,7 +1441,7 @@ function renderWorkout(now) {
     } else { $('wkSetV').textContent = '—'; $('wkSetS').textContent = 'not in a set'; if (dotsKey) { dotsKey = ''; $('wkDots').innerHTML = ''; } }
 
     // hero: lap average vs target
-    const t = stepTarget(s), avg = W.pT > 0 ? W.psum / W.pT : null, cur = avgPower3s();
+    const t = stepTarget(s), avg = W.pT > 0 ? W.psum / W.pT : null, cur = wkPower3s(now);
     const av = $('wkAvgV'), G_ = $('wkGauge'), dl = $('wkAvgS');
     av.textContent = avg == null ? '--' : Math.round(avg);
     av.style.color = ''; dl.style.color = '';
