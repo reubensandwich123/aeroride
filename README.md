@@ -12,7 +12,7 @@ You set a **base resistance %** (easy spinning). AeroRide integrates a virtual r
 ## Layout
 The app has five pages (tabs under the header). The header (connect buttons, ride timer, Finish & Save) is on every page.
 - **Workout** (opens by default): load a .FIT workout, current step + countdown + set dots, a big **lap average power** with a gauge against the target, the workout profile, quick stats and the lap table.
-- **Live**: big power / cadence / speed / HR / resistance tiles and the 120 s chart.
+- **Live**: big power / cadence / speed / HR / resistance tiles.
 - **Controls**: base resistance, aero strength, headwind, mass, CdA, Crr.
 - **Power check**: crank power meter vs trainer, and which one drives resistance.
 - **Debug log**: every Bluetooth write and response.

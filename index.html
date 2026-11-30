@@ -120,6 +120,10 @@ main{padding:16px 18px 40px;max-width:1500px;margin:0 auto}
 #wkGauge .gl{position:absolute;bottom:3px;font-size:11px;color:var(--dim)}
 .gleg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--dim)}
 .gleg b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.herosub{display:flex;flex-wrap:wrap;gap:6px 34px;margin-top:4px}
+.herosub .sl{display:block}
+.herosub b{font-size:clamp(30px,3.6vw,48px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.herosub small{color:var(--dim);font-size:14px;font-weight:600;margin-left:5px}
 .herodelta{font-size:clamp(18px,2vw,26px);font-weight:700;margin-top:8px;min-height:32px}
 canvas#wkProfile{width:100%;height:180px;display:block}
 #wkLaps{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
@@ -216,7 +220,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 }
 /* iPad landscape: limited height, so scale the big numbers by height too */
 @media (orientation:landscape) and (max-height:900px){
-  .heronum{font-size:min(15vw,19vh)}
+  .heronum{font-size:min(14vw,16vh)}
   .count{font-size:min(9vw,13vh)}
   canvas#wkProfile{height:150px}
 }
@@ -292,6 +296,11 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     <div class="card hero" id="wkHero">
       <div class="herohead"><div class="chead" style="margin:0">Lap average power <span id="wkSrc" class="lagtag"></span></div><div class="herotgt" id="wkHeroTgt"></div></div>
       <div class="heronum"><span id="wkAvgV">--</span><small>W</small></div>
+      <div class="herosub">
+        <div><span class="sl">Lap avg cadence</span><b id="wkCadV">--</b><small>rpm</small></div>
+        <div><span class="sl">Cadence now</span><b id="wkCadNow" style="color:var(--dim)">--</b><small>rpm</small></div>
+        <div><span class="sl">Last lap cadence</span><b id="wkCadLast" style="color:var(--dim)">--</b><small>rpm</small></div>
+      </div>
       <div id="wkGauge">
         <div id="gBand"></div><div id="gMid"></div><div id="gNow" title="current 3 s power"></div><div id="gNeedle"></div>
         <span id="gLo" class="gl" style="left:8px"></span><span id="gHi" class="gl" style="right:8px"></span>
@@ -331,12 +340,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     <div class="tile hr"><div class="lab">Heart rate</div><div class="val"><span id="vHR">--</span><span class="unit">bpm</span></div><div class="sub">&nbsp;</div></div>
     <div class="tile res"><div class="lab">Resistance (target)</div><div class="val"><span id="vRes">--</span><span class="unit">%</span></div><div class="sub" id="sRes">&nbsp;</div></div>
   </div>
-  <div class="card" style="margin-top:14px">
-    <div class="chead">Last 120 s</div>
-    <div class="legend"><span style="--c:var(--pow)">Power <em id="axP"></em></span><span style="--c:var(--res)">Resistance % (0–100)</span><span style="--c:var(--spd)">Speed km/h (0–60)</span></div>
-    <div id="chartwrap"><canvas id="chart"></canvas></div>
-    <div class="hint" id="sentInfo" style="margin-top:8px">last sent: --</div>
-  </div>
+  <div class="hint" id="sentInfo" style="margin-top:12px">last sent: --</div>
 </section>
 
 <!-- ===================== CONTROLS ===================== -->
@@ -1362,7 +1366,7 @@ function beep(freq, ms) {
   } catch (e) {}
 }
 function resetWorkoutProgress() { W.idx = 0; W.active = false; W.done = false; W.laps = []; W.lastLap = null; W.shownLaps = -1; W.stepT = 0; W.stepD = 0; W.psum = 0; W.pT = 0; }
-function startStepClock() { W.stepT = 0; W.stepD = 0; W.psum = 0; W.pT = 0; W.maxP = 0; W.lapStartTs = Date.now(); W.cd = -1; }
+function startStepClock() { W.csum = 0; W.cT = 0; W.stepT = 0; W.stepD = 0; W.psum = 0; W.pT = 0; W.maxP = 0; W.lapStartTs = Date.now(); W.cd = -1; }
 function startWorkout() {
   if (!W.steps.length) return;
   resetWorkoutProgress(); rec.laps = [];
@@ -1384,7 +1388,7 @@ function endStep(skipped) {
   const lap = {
     skipped: !!skipped && s.type !== 'open',
     n: W.laps.length + 1, name: s.name, inten: s.inten, setI: s.setI, setN: s.setN, durS: W.stepT,
-    avgP: W.pT > 0 ? W.psum / W.pT : null, maxP: W.maxP, tgt: stepTarget(s), startTs: W.lapStartTs, endTs: Date.now()
+    avgP: W.pT > 0 ? W.psum / W.pT : null, avgC: W.cT > 0 ? W.csum / W.cT : null, maxP: W.maxP, tgt: stepTarget(s), startTs: W.lapStartTs, endTs: Date.now()
   };
   W.laps.push(lap); W.lastLap = lap; rec.laps.push({ startTs: lap.startTs, endTs: lap.endTs });
   log('Lap ' + lap.n + ' (' + lap.name + '): ' + fmtMS(lap.durS) + ', avg ' + (lap.avgP == null ? '--' : Math.round(lap.avgP)) + ' W');
@@ -1397,6 +1401,8 @@ function tickWorkout(dt, now) {
   W.stepT += dt; W.stepD += R.v * dt;
   const wp = wkPowerNow(now);
   if (wp != null) { W.psum += wp * dt; W.pT += dt; W.maxP = Math.max(W.maxP, wp); }
+  const cad = (R.cadence != null && now - R.lastCadT < 3000) ? R.cadence : null;   // crank PM cadence when connected
+  if (cad != null && cad > 0) { W.csum += cad * dt; W.cT += dt; }                   // pedalling time only (zeros excluded)
   if (s.type === 'time') {
     const rem = s.durS - W.stepT, c = Math.ceil(rem);
     if (c <= 3 && c >= 1 && c !== W.cd) { W.cd = c; beep(660, 80); }
@@ -1498,6 +1504,10 @@ function renderWorkout(now) {
     $('wkLeftS').textContent = (N - W.idx - 1) + ' steps after this';
   } else if (!W.done) { $('wkLeftV').textContent = has ? fmtMS(tot) : '--'; $('wkLeftS').textContent = has ? W.steps.length + ' steps' : ''; }
 
+  { const cn = performance.now();
+    $('wkCadV').textContent = (W.active && W.cT > 0) ? Math.round(W.csum / W.cT) : '--';
+    $('wkCadNow').textContent = (R.cadence != null && cn - R.lastCadT < 3000) ? Math.round(R.cadence) : '--';
+    $('wkCadLast').textContent = (W.lastLap && W.lastLap.avgC != null) ? Math.round(W.lastLap.avgC) : '--'; }
   const ll = W.lastLap;
   $('wkLastV').textContent = (ll && ll.avgP != null) ? Math.round(ll.avgP) : '--';
   if (ll && ll.tgt && ll.avgP != null) {
@@ -1513,10 +1523,10 @@ function renderWorkout(now) {
       const res = (!t || l.avgP == null) ? '' : (l.avgP > t.hi ? '▲ above' : l.avgP < t.lo ? '▼ below' : '✔ on target');
       const d = (t && l.avgP != null) ? Math.round(l.avgP - t.mid) : null;
       return '<tr><td>' + l.n + '</td><td>' + l.name.replace(/</g, '&lt;') + (l.skipped ? '<span class="lagtag">skipped</span>' : '') + (l.setN ? ' <span style="color:var(--dim)">set ' + l.setI + '/' + l.setN + '</span>' : '') + '</td><td>' + fmtMS(l.durS) +
-             '</td><td style="color:' + col + '">' + (l.avgP == null ? '--' : Math.round(l.avgP)) + ' W</td><td>' + (t ? t.mid + ' W' : '—') + '</td><td style="color:' + col + '">' +
+             '</td><td style="color:' + col + '">' + (l.avgP == null ? '--' : Math.round(l.avgP)) + ' W</td><td>' + (l.avgC == null ? '--' : Math.round(l.avgC)) + ' rpm</td><td>' + (t ? t.mid + ' W' : '—') + '</td><td style="color:' + col + '">' +
              (d == null ? '' : (d >= 0 ? '+' : '') + d + ' W') + '</td><td style="color:' + col + '">' + res + '</td></tr>';
     }).reverse().join('');
-    $('wkLaps').innerHTML = W.laps.length ? '<tr><th>#</th><th>Step</th><th>Duration</th><th>Avg power</th><th>Target</th><th>Δ</th><th></th></tr>' + rows : '';
+    $('wkLaps').innerHTML = W.laps.length ? '<tr><th>#</th><th>Step</th><th>Duration</th><th>Avg power</th><th>Cadence</th><th>Target</th><th>Δ</th><th></th></tr>' + rows : '';
     $('wkLapsEmpty').style.display = W.laps.length ? 'none' : 'block';
   }
   if (has) drawProfile();
@@ -1581,7 +1591,8 @@ function initNav() {
 
 /* ---------- Chart ---------- */
 function drawChart(now) {
-  const cv = $('chart'), dpr = window.devicePixelRatio || 1;
+  const cv = $('chart'); if (!cv) return;   // chart removed from the Live page
+  const dpr = window.devicePixelRatio || 1;
   const w = cv.clientWidth, h = cv.clientHeight;
   if (!w || !h) return;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
