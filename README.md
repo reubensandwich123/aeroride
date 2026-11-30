@@ -1,0 +1,70 @@
+# AeroRide
+
+Speed-aware resistance control for the **Elite Suito** (Web Bluetooth / FTMS). Single file, no build step.
+
+You set a **base resistance %** (easy spinning). AeroRide integrates a virtual road speed from your power with real cycling physics and adds resistance proportional to speed². Easy at tempo, but in a sprint resistance climbs so you can't spin out. **This is not ERG** – the app never targets a power.
+
+## Open it
+- Double-click `index.html` (opens from `file://`), **or** run `npx serve` in this folder and open the localhost URL.
+- Use **Chrome or Edge on desktop** (Windows). Firefox/Safari have no Web Bluetooth.
+- Keep the tab visible/unminimised while riding; the control loop runs in a Web Worker to resist background throttling, but Windows can still suspend BLE for minimised windows.
+
+## Layout
+The app has five pages (tabs under the header). The header (connect buttons, ride timer, Finish & Save) is on every page.
+- **Workout** (opens by default): load a .FIT workout, current step + countdown + set dots, a big **lap average power** with a gauge against the target, the workout profile, quick stats and the lap table.
+- **Live**: big power / cadence / speed / HR / resistance tiles and the 120 s chart.
+- **Controls**: base resistance, aero strength, headwind, mass, CdA, Crr.
+- **Power check**: crank power meter vs trainer, and which one drives resistance.
+- **Debug log**: every Bluetooth write and response.
+
+## iPad
+The layout adapts to iPad in both orientations (compact header, step + lap-average side by side, 44 px touch targets, no zoom on input focus). While the ride timer runs, the screen is kept awake via the Wake Lock API when the browser supports it.
+
+**Bluetooth on iPad:** Safari and Chrome on iPad cannot use Bluetooth from web pages (Apple restriction), so the Connect buttons won't work there. Use a browser that supports Web Bluetooth, such as **Bluefy** (App Store). Not tested on a real iPad yet.
+- An iPad can't open a local `index.html` with scripts from the Files app, so host the file at a URL (e.g. GitHub Pages, or `npx serve` on your PC and open `http://<pc-ip>:3000` — note Web Bluetooth needs https or localhost, so a hosted https URL is the reliable route).
+- Finished rides download to Files → Downloads; a **Share / Save to Files** button also appears so you can send the .FIT straight to Strava or Files.
+- When loading a workout on iOS, the file picker shows all files (iOS greys out `.fit` if filtered).
+
+## Aero strength explained
+The extra resistance % added at a virtual speed of 50 km/h, scaled with speed²: at 30 setting → +4.8 % at 20 km/h, +10.8 % at 30, +19.2 % at 40, +30 % at 50, +43.2 % at 60. The Controls page shows this table live for your current base + aero, with presets Off / Gentle 15 / Normal 30 / Strong 45 / Sprint-heavy 60.
+
+## Suito prep (once)
+1. Update firmware with Elite's **Upgrado** app.
+2. Spindown-calibrate in **myETraining**.
+3. **Close Zwift / TPV / myETraining / any app** holding the trainer – only one app can connect.
+4. Make sure Windows Bluetooth is on.
+
+## Using it
+1. **Connect Trainer** → pick the Suito. Debug log should show `0x01` replies to `0x00` (Request Control), `0x07` (Start) and `0x04` (Set Resistance).
+2. Optional: **Connect Power Meter** (any BLE Cycling Power device – pedals, crank, hub). While connected, its power and cadence **override** the trainer's. Falls back to the trainer if it drops out. If your Suito's *power meter link* is on, the **Power check** panel compares the crank power with what the trainer itself broadcasts (MATCH / DIFFERENT, difference in W and %, trainer shown as a dashed orange line on the chart). The *Resistance control uses* selector picks which of the two drives the speed/resistance model.
+3. Optional: **Connect HR** (any BLE heart-rate strap/watch broadcasting HR).
+4. Press **Start** on the ride timer to begin recording. Pause/Resume works.
+5. **Finish & Save .FIT** stops the ride and downloads `AeroRide_<date>_<time>.fit` (1 Hz records: power, cadence, HR, virtual speed, virtual distance; plus lap/session/activity summary, sport = indoor cycling). Upload it to Strava, Garmin Connect, TrainingPeaks, etc. If you press *Stop & Disconnect* first, a banner offers the save. Closing the tab with an unsaved ride triggers a browser warning.
+
+## Structured workouts (.FIT)
+Use **Workout (.FIT file)** to load a FIT *workout* file (from TrainingPeaks, Garmin Connect, Intervals.icu, TrainerRoad exports, etc.). Repeats are expanded into individual steps/laps automatically. Set your **FTP** if the file uses %FTP targets.
+- **Start workout** also starts the ride timer/recording. It advances step by step on its own (beeps at the step change and for the last 3 s); open-ended steps wait for **Next lap**. **Skip to next lap** (big button under the countdown, the *Skip ⏭* toolbar button, or the **N** key) ends the current step early and starts the next one; the partial step is saved as a lap and marked *skipped* in the lap table. Double taps within 1 s are ignored.
+- Live tiles: current step, time left, power target (the **midpoint** of the step's power range, e.g. 343–419 W → 381 W, with your difference from it; colour shows ▲ above / ✔ inside / ▼ below the range), **this lap's average power**, **last lap's average power**, **sets** (e.g. 3 / 8, 5 to go), and workout time left. A lap table lists duration, average power and target hit/miss.
+- Each workout step is saved as a **lap in the exported .FIT**. The workout only *tracks* power; it never sets resistance (you still set base/aero).
+- Duration types supported: time, distance (virtual), open. Heart-rate/calorie-based steps are treated as open (use Next lap).
+
+## Bluetooth buttons greyed out / not working
+The Connect buttons need **Web Bluetooth**: open `index.html` in **Google Chrome or Microsoft Edge on Windows**. Firefox, Safari and in-app/embedded previews don't have it. The red banner at the top says so when it's missing.
+
+## Tuning
+- **Base %** – resistance when you're soft-pedalling. ↑/↓ keys = ±1 %.
+- **Aero strength** – *extra* % added at 50 km/h virtual speed (default 30). Resistance = base + aero × (v / 50 km/h)², capped 0–100 %. Raise it if sprints still spin out; lower it if tempo feels too heavy.
+- **Headwind** raises the effective airspeed (so more resistance at the same speed). **Mass** (rider+bike) and **CdA** change how fast virtual speed builds.
+- Rate limits: +20 %/s up, −10 %/s down. Commands go out at most every 250 ms, only if changed ≥ 0.5 %, plus a 2 s keep-alive.
+
+## Safety
+Resistance is always clamped 0–100 %. If **no power data for 3 s**, the virtual speed integration freezes (the aero part of the resistance stays where it was; the base slider still works) and a "NO POWER" badge shows. *Stop & Disconnect* sends the base resistance first.
+
+## Troubleshooting
+- **Picker shows no Suito / connect fails** – trainer is busy in another app, asleep (spin the pedals), or out of range. Close other apps, wake it, retry. Windows: toggle Bluetooth off/on.
+- **"Web Bluetooth not available"** – use Chrome/Edge desktop, from `file://` or `localhost`/https.
+- **Resistance doesn't change** – check the debug log. `0x05` = control not permitted (the app re-requests control and retries). 
+- **Encoding fallback** – resistance is first sent as sint16 (0.1 resolution, scaled to the range read from `0x2AD6`). If the trainer answers `0x03 invalid parameter`, AeroRide switches automatically to uint8 (0–100) and logs it; the current encoding shows next to "last sent". Reload to reset to sint16.
+- **Disconnected mid-ride** – a banner keeps the last data; click **Reconnect** (no picker needed). The recording continues from the timer.
+- **Power looks doubled/odd** – if you connected a power meter, that's the source now; disconnect it to use the trainer's own power.
+- **FIT upload rejected** – the file contains virtual speed/distance; if a service complains, tell me which one and the error text.
