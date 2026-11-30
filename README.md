@@ -15,6 +15,7 @@ The app has five pages (tabs under the header). The header (connect buttons, rid
 - **Live**: big power / cadence / speed / HR / resistance tiles.
 - **Controls**: base resistance, aero strength, headwind, mass, CdA, Crr.
 - **Power check**: crank power meter vs trainer, and which one drives resistance.
+- **Service**: health check, device/firmware/battery info, spin-down, zero offset, maintenance log.
 - **Debug log**: every Bluetooth write and response.
 
 ## iPad
@@ -33,6 +34,19 @@ The Suito's resistance % is the strength of its magnetic brake, and that brake a
 Defaults: Aero strength 10, Starts above 30 km/h, Max extra +15 % → base 6 gives 6 % at 25 km/h, 9 % at 35, 14 % at 45, 19 % at 55, max 21 %.
 
 Why not the original design: the first version raised resistance with *virtual speed calculated from power* (× speed²). That is a feedback loop — more resistance → more watts at the same cadence → higher virtual speed → more resistance — so in sprints it kept climbing until you were grinding. Following wheel speed can't feed back like that (more resistance only slows your cadence). The old behaviour is still selectable under *Aero follows* but not recommended.
+
+## Service page (maintenance)
+- **Health check** – one tap: trainer/power-meter data rates, wheel speed present, last resistance command result, resistance range, battery levels, zero offset done today, trainer vs crank power (30 s), and maintenance items that are due.
+- **Devices** – name, manufacturer, model, firmware/hardware/software version, serial, battery and live data rate for the trainer, power meter and HR strap (read from the standard Bluetooth Device Information and Battery services, when the device provides them). Firmware itself must be updated in Elite's My E-Training app / the Magene app.
+- **Trainer spin-down** – uses the standard FTMS spin-down command; follow the on-screen prompts (target speed, then "stop pedalling"). Resistance control pauses while it runs. If the Suito refuses it over Bluetooth, use My E-Training. Not yet tested on a real Suito.
+- **Power meter zero offset** – standard Cycling Power "start offset compensation"; crank vertical, no weight on the pedals.
+- **Maintenance log** – trainer ride time / virtual km / kJ, and reminders (spin-down every 30 days, zero offset daily, firmware checks every 60 days, drivetrain and mount checks every 20 h, sweat wipe every 5 h). Successful spin-down / zero offset are logged automatically; tap *Mark done* for the rest. A red number on the Service tab shows how many are due. Stored on the device only.
+
+## Accuracy notes
+- Lap power and cadence are time-weighted at 4 Hz from the crank power meter; timed steps end exactly on their planned length (the leftover part of a tick goes to the next step).
+- The .FIT lap power / cadence / duration are written exactly as shown on screen; records are per-second averages.
+- Average cadence (screen and .FIT) excludes time spent not pedalling (0 rpm).
+- Crank cadence restarts cleanly after pauses longer than 4 s (the power meter's crank clock wraps every 64 s).
 
 ## Suito prep (once)
 1. Update firmware with Elite's **Upgrado** app.

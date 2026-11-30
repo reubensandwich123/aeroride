@@ -178,6 +178,28 @@ canvas#chart{width:100%;height:100%;display:block}
 #cmpV{font-size:22px;font-weight:800;margin-top:14px}
 #cmpNote{color:var(--dim);font-size:13px;margin-top:8px}
 
+/* ---------- service ---------- */
+.navbadge{display:none;background:var(--bad);color:#fff;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.hclist{list-style:none;margin:0;padding:0}
+.hclist li{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.35}
+.hclist li b{width:18px;flex:none}
+.hclist .ok b{color:var(--ok)}.hclist .warn b{color:var(--warn)}.hclist .bad b{color:var(--bad)}.hclist .info b{color:var(--brand)}
+.devgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:10px}
+.devcard{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.devhead{font-weight:700;display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.devhead i{width:9px;height:9px;border-radius:50%;background:#4b5563}.devhead i.on{background:var(--ok)}
+.kv{width:100%;border-collapse:collapse;font-size:13px}.kv td{padding:4px 0;border-bottom:1px solid var(--line);vertical-align:top}.kv td:first-child{color:var(--dim);width:40%}
+.g2b{grid-template-columns:1fr 1fr;margin-top:14px}
+.svcp{margin:4px 0 8px;color:#c3cfdd;font-size:14px;line-height:1.45}
+.calmsg{font-size:16px;font-weight:700;min-height:24px;margin:10px 0}.calmsg.ok{color:var(--ok)}.calmsg.bad{color:var(--bad)}.calmsg.warn{color:var(--warn);font-size:22px}
+.sdlive{gap:34px;margin:10px 0}.sdlive b{font-size:36px;font-variant-numeric:tabular-nums;margin-right:4px}
+.odo{display:flex;flex-wrap:wrap;gap:12px 36px;margin-bottom:6px}.odo b{font-size:28px;font-variant-numeric:tabular-nums;margin-right:4px}
+.mitem{display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.mmain{flex:1;min-width:0}.mname{font-weight:700}.mmeta{font-size:12px;color:var(--dim);margin:2px 0}.mhow{font-size:13px;color:#c3cfdd}
+.mtag{font-size:11px;padding:1px 7px;border-radius:6px;margin-left:6px}.mtag.ok{background:#14532d;color:#bbf7d0}.mtag.due{background:#7c2d12;color:#fed7aa}
+.mbtn{flex:none}
+@media (max-width:700px){.g2b{grid-template-columns:1fr}}
+
 /* ---------- log ---------- */
 #log{background:#070a0f;border:1px solid var(--line);border-radius:10px;height:62vh;overflow:auto;font:12.5px/1.5 Consolas,monospace;padding:10px;white-space:pre-wrap}
 #log .tx{color:#7cc7ff}#log .rx{color:#9be28b}#log .err{color:var(--bad)}#log .warn{color:var(--warn)}#log .dim{color:var(--dim)}
@@ -254,6 +276,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     <button data-page="live">Live</button>
     <button data-page="controls">Controls</button>
     <button data-page="power">Power check</button>
+    <button data-page="service">Service<span id="svcBadge" class="navbadge"></span></button>
     <button data-page="log">Debug log</button>
   </nav>
 </header>
@@ -451,6 +474,42 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   </div>
 </section>
 
+<!-- ===================== SERVICE ===================== -->
+<section id="page-service" class="page">
+  <div class="card">
+    <div class="chead">Health check<span class="sp"></span><button id="hcBtn" class="primary" style="min-height:0;padding:6px 14px;font-size:13px">Run check</button></div>
+    <ul id="hcList" class="hclist"><li class="info"><b>ℹ</b>Connect your devices, pedal for 30 s, then tap Run check.</li></ul>
+    <div class="hint" id="hcTime"></div>
+  </div>
+  <div class="card">
+    <div class="chead">Devices</div>
+    <div id="devCards" class="devgrid"></div>
+    <div class="hint">Firmware can't be installed from a web page. Use Elite's My E-Training app for the Suito and the Magene app for the power meter, and compare with the version shown here.</div>
+  </div>
+  <div class="grid g2b">
+    <div class="card">
+      <div class="chead">Trainer spin-down calibration</div>
+      <p class="svcp">Warm up about 10 minutes first. Tap Start, pedal up to the target speed, then stop pedalling when told and let the flywheel coast. Resistance control pauses during calibration.</p>
+      <div id="sdSupport" class="hint"></div>
+      <div id="sdLive" class="sdlive" style="display:none"><div><span class="sl">Wheel speed</span><b id="sdSpeed">--</b> km/h</div><div><span class="sl">Target</span><b id="sdTarget">—</b></div></div>
+      <div id="sdMsg" class="calmsg"></div>
+      <div class="row"><button id="sdBtn" class="primary">Start spin-down</button><button id="sdCancel" style="display:none">Cancel</button></div>
+    </div>
+    <div class="card">
+      <div class="chead">Power meter zero offset</div>
+      <p class="svcp">Do this before each ride with the bike still: unclip, crank arms vertical, no weight on the pedals, then tap Zero offset.</p>
+      <div id="pzMsg" class="calmsg"></div>
+      <button id="pzBtn" class="primary">Zero offset</button>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="chead">Maintenance log</div>
+    <div class="odo"><div><span class="sl">Trainer ride time</span><b id="odoH">0</b> h</div><div><span class="sl">Virtual distance</span><b id="odoKm">0</b> km</div><div><span class="sl">Work</span><b id="odoKj">0</b> kJ</div></div>
+    <div id="mList"></div>
+    <div class="hint" style="margin-top:8px">Ride time counts while the trainer is connected and the ride timer runs. Stored on this device only. Intervals are general guidelines — follow Elite's and Magene's manuals where they differ.</div>
+  </div>
+</section>
+
 <!-- ===================== LOG ===================== -->
 <section id="page-log" class="page">
   <div class="card">
@@ -585,7 +644,7 @@ const BLE = {
     if (!navigator.bluetooth) return;
     this.connecting = true; setStatus();
     try {
-      const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [BT('1826')] }] });
+      const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [BT('1826')] }], optionalServices: [BT('180a'), BT('180f')] });
       this.dev = dev; this.deliberate = false;
       dev.addEventListener('gattserverdisconnected', () => this.onDisconnected());
       log('Selected trainer: ' + (dev.name || dev.id), 'dim');
@@ -623,9 +682,10 @@ const BLE = {
     // optional: machine status
     try {
       const st = await svc.getCharacteristic(BT('2ada'));
-      st.addEventListener('characteristicvaluechanged', e => log('← Status ' + hex(new Uint8Array(e.target.value.buffer)), 'rx'));
+      st.addEventListener('characteristicvaluechanged', e => { const v = e.target.value, u8 = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); log('← Status ' + hex(u8), 'rx'); onFtmsStatus(u8); });
       await st.startNotifications();
     } catch (e) { log('Fitness Machine Status not available', 'dim'); }
+    await readFtmsFeatures(svc);
     // 3. supported resistance range
     this.range = { min: 0, max: 100, inc: 1, fallback: true };
     try {
@@ -646,6 +706,7 @@ const BLE = {
       const c7 = await this._cp([0x07]);
       if (c7 !== 1) log('Start/Resume not accepted (' + resName(c7) + ')', 'warn');
       this.ready = true; forceResend(); setStatus();
+      await readDevInfo(server, 'trainer');
     });
     hideBanner();
     setStatus();
@@ -672,6 +733,7 @@ const BLE = {
     const u8 = new Uint8Array(ev.target.value.buffer.slice(ev.target.value.byteOffset, ev.target.value.byteOffset + ev.target.value.byteLength));
     if (u8[0] === 0x80) {
       log(`← CP ${hex(u8)}  (${OP_NAME[u8[1]] || 'op 0x' + u8[1].toString(16)}: ${resName(u8[2])})`, u8[2] === 1 ? 'rx' : 'warn');
+      this.lastResp = this.lastResp || {}; this.lastResp[u8[1]] = u8;
       const w = this.waiters[u8[1]]; if (w) w(u8[2]);
     } else log('← CP ' + hex(u8), 'rx');
   },
@@ -679,7 +741,7 @@ const BLE = {
   onIbd(ev) {
     const dv = ev.target.value;
     try {
-      const d = parseIBD(dv);
+      const d = parseIBD(dv); notePacket('trainer');
       if (this.ibdSeen < 3) { this.ibdSeen++; log('← IBD ' + hex(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)) + '  → ' + JSON.stringify(d), 'rx'); }
       onBikeData(d, 'trainer');
     } catch (e) {
@@ -746,6 +808,7 @@ const BLE = {
       e = this.encodeRes(pct); log(`Retry: ${e.desc}`, 'dim');
       code = await this._cp(e.bytes);
     }
+    this.lastResCode = code;
     if (code !== 1 && code !== null) log('Set resistance failed: ' + resName(code), 'err');
     return code;
   },
@@ -784,7 +847,7 @@ const HR = {
     if (!navigator.bluetooth) return;
     this.connecting = true; setStatus();
     try {
-      const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [BT('180d')] }] });
+      const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [BT('180d')] }], optionalServices: [BT('180a'), BT('180f')] });
       this.dev = dev;
       dev.addEventListener('gattserverdisconnected', () => { this.connected = false; log('HR strap disconnected', 'warn'); setStatus(); });
       const server = await dev.gatt.connect();
@@ -793,11 +856,12 @@ const HR = {
       ch.addEventListener('characteristicvaluechanged', e => {
         try {
           const dv = e.target.value, f = dv.getUint8(0);
-          R.hr = (f & 1) ? dv.getUint16(1, true) : dv.getUint8(1); R.lastHrT = performance.now();
+          R.hr = (f & 1) ? dv.getUint16(1, true) : dv.getUint8(1); R.lastHrT = performance.now(); notePacket('hr');
         } catch (err) { log('HR parse error: ' + err.message, 'err'); }
       });
       await ch.startNotifications();
       this.connected = true; log('HR strap connected: ' + (dev.name || dev.id));
+      readDevInfo(server, 'hr');
     } catch (e) {
       if (e && e.name === 'NotFoundError') log('HR picker cancelled', 'dim');
       else log('HR connect failed: ' + (e && e.message || e), 'err');
@@ -830,14 +894,15 @@ const PM = {
     if (!navigator.bluetooth) return;
     this.connecting = true; setStatus();
     try {
-      const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [BT('1818')] }] });
+      const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [BT('1818')] }], optionalServices: [BT('180a'), BT('180f')] });
       this.dev = dev;
       dev.addEventListener('gattserverdisconnected', () => { this.connected = false; log('Power meter disconnected — falling back to trainer power', 'warn'); setStatus(); });
       const server = await dev.gatt.connect();
-      const svc = await server.getPrimaryService(BT('1818'));
+      const svc = await server.getPrimaryService(BT('1818')); this.svc = svc; this.cpc = null;
       const ch = await svc.getCharacteristic(BT('2a63'));
       ch.addEventListener('characteristicvaluechanged', e => this.onData(e.target.value));
       await ch.startNotifications();
+      readDevInfo(server, 'pm');
       this.connected = true; this.prev = null; log('Power meter connected: ' + (dev.name || dev.id) + ' — its power overrides the trainer\'s');
     } catch (e) {
       if (e && e.name === 'NotFoundError') log('Power meter picker cancelled', 'dim');
@@ -848,12 +913,15 @@ const PM = {
   disconnect() { try { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) {} this.connected = false; setStatus(); },
   onData(dv) {
     try {
-      const d = parseCPM(dv), now = performance.now();
+      const d = parseCPM(dv), now = performance.now(); notePacket('pm');
       if (this.seen < 3) { this.seen++; log('← CPM ' + hex(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)) + '  → ' + JSON.stringify(d), 'rx'); }
       this.lastT = now;
       const out = { power: d.power };
       if (d.crankRevs != null) {
-        if (this.prev) {
+        if (this.prev && now - this.lastEvMs > 4000 && ((d.crankT - this.prev.t) & 0xFFFF) !== 0) {
+          // first crank event after a pause: the gap may span a 64 s clock wrap, so start a fresh delta
+          this.prev = { revs: d.crankRevs, t: d.crankT }; this.lastEvMs = now;
+        } else if (this.prev) {
           const dRev = (d.crankRevs - this.prev.revs) & 0xFFFF, dT = ((d.crankT - this.prev.t) & 0xFFFF) / 1024;
           if (dT > 0) { out.cadence = clamp(dRev / dT * 60, 0, 250); this.lastEvMs = now; this.lastCadT = now; this.prev = { revs: d.crankRevs, t: d.crankT }; }
           else if (now - this.lastEvMs > 2000) { out.cadence = 0; this.lastCadT = now; }
@@ -885,11 +953,12 @@ function pushRecord() {
   const now = performance.now();
   rec.records.push({
     ts: Date.now(),
-    p: (wp => wp == null ? null : Math.round(wp))(wkPowerNow(now)),
-    c: R.cadence != null && now - R.lastCadT < 3000 ? Math.round(R.cadence) : null,
+    p: rec.pT > 0 ? Math.round(rec.pS / rec.pT) : null,          // average power over this second (crank PM first)
+    c: rec.cT > 0 ? Math.round(rec.cS / rec.cT) : null,          // average cadence over this second
     h: R.hr != null && now - R.lastHrT < 5000 ? R.hr : null,
     v: R.v, d: R.dist
   });
+  rec.pS = rec.pT = rec.cS = rec.cT = 0;
 }
 function buildFit() {
   const recs = rec.records, n = recs.length;
@@ -916,7 +985,7 @@ function buildFit() {
   recs.forEach(r => {
     if (r.p != null) { sumP += r.p; nP++; maxP = Math.max(maxP, r.p); }
     if (r.h != null) { sumH += r.h; nH++; maxH = Math.max(maxH, r.h); }
-    if (r.c != null) { sumC += r.c; nC++; maxC = Math.max(maxC, r.c); }
+    if (r.c != null && r.c > 0) { sumC += r.c; nC++; maxC = Math.max(maxC, r.c); }
     maxV = Math.max(maxV, r.v);
     dat(2, fRec, [fitTime(r.ts), r.h == null ? NA8 : clamp(r.h, 0, 254), r.c == null ? NA8 : clamp(r.c, 0, 254),
                   Math.round(r.d * 100), Math.round(clamp(r.v, 0, 65) * 1000), r.p == null ? NA16 : clamp(r.p, 0, 65534)]);
@@ -928,7 +997,7 @@ function buildFit() {
   const fLap = [[253, 4, 0x86], [0, 1, 0x00], [1, 1, 0x00], [2, 4, 0x86], [7, 4, 0x86], [8, 4, 0x86], [9, 4, 0x86], [13, 2, 0x84], [14, 2, 0x84],
                 [15, 1, 0x02], [16, 1, 0x02], [17, 1, 0x02], [18, 1, 0x02], [19, 2, 0x84], [20, 2, 0x84], [25, 1, 0x00]];
   def(3, 19, fLap);
-  const ranges = rec.laps.length ? rec.laps.map(l => ({ a: l.startTs, b: l.endTs })) : [{ a: startMs, b: endMs }];
+  const ranges = rec.laps.length ? rec.laps.map(l => ({ a: l.startTs, b: l.endTs, L: l })) : [{ a: startMs, b: endMs }];
   let lapCount = 0;
   ranges.forEach(rg => {
     const idx0 = recs.findIndex(x => x.ts >= rg.a && x.ts <= rg.b);
@@ -938,14 +1007,19 @@ function buildFit() {
     r.forEach(x => {
       if (x.p != null) { sp += x.p; np++; mp = Math.max(mp, x.p); }
       if (x.h != null) { sh += x.h; nh++; mh = Math.max(mh, x.h); }
-      if (x.c != null) { sc += x.c; nc++; mc = Math.max(mc, x.c); }
+      if (x.c != null && x.c > 0) { sc += x.c; nc++; mc = Math.max(mc, x.c); }
       mv = Math.max(mv, x.v);
     });
-    const dist = r[r.length - 1].d - (idx0 > 0 ? recs[idx0 - 1].d : 0), secs = r.length;
+    const dist = r[r.length - 1].d - (idx0 > 0 ? recs[idx0 - 1].d : 0), L = rg.L;
+    const secs = L && L.durS ? L.durS : r.length;                       // exact workout-step time when known
+    // workout laps: power/cadence written exactly as shown on screen (time-weighted at 4 Hz, crank PM)
+    const lapP = L && L.avgP != null ? Math.round(L.avgP) : (np ? Math.round(sp / np) : NA16);
+    const lapMaxP = L && L.maxP ? Math.round(L.maxP) : (np ? mp : NA16);
+    const lapC = L && L.avgC != null ? Math.round(L.avgC) : (nc ? Math.round(sc / nc) : NA8);
     lapCount++;
-    dat(3, fLap, [fitTime(rg.b), 9, 1, fitTime(rg.a), Math.round(Math.max(secs, (rg.b - rg.a) / 1000) * 1000), secs * 1000, Math.round(dist * 100),
-                  Math.round(dist / secs * 1000), Math.round(clamp(mv, 0, 65) * 1000), nh ? Math.round(sh / nh) : NA8, nh ? mh : NA8,
-                  nc ? Math.round(sc / nc) : NA8, nc ? mc : NA8, np ? Math.round(sp / np) : NA16, np ? mp : NA16, 2]);
+    dat(3, fLap, [fitTime(rg.b), 9, 1, fitTime(rg.a), Math.round(Math.max(secs, (rg.b - rg.a) / 1000) * 1000), Math.round(secs * 1000), Math.round(dist * 100),
+                  Math.round(dist / Math.max(1, secs) * 1000), Math.round(clamp(mv, 0, 65) * 1000), nh ? Math.round(sh / nh) : NA8, nh ? mh : NA8,
+                  lapC, nc ? mc : NA8, lapP, lapMaxP, 2]);
   });
   // session
   const fSes = [[253, 4, 0x86], [254, 2, 0x84], [0, 1, 0x00], [1, 1, 0x00], [2, 4, 0x86], [5, 1, 0x00], [6, 1, 0x00], [7, 4, 0x86], [8, 4, 0x86], [9, 4, 0x86],
@@ -976,7 +1050,7 @@ async function keepAwake(on) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && R.timer.running) keepAwake(true); });
 
-function resetRecording() { act.t = 0; act.pm = 0; act.tr = 0; rec.laps = []; resetWorkoutProgress(); rec.records = []; rec.events = []; rec.startTs = 0; rec.acc = 0; R.dist = 0; R.timer.running = false; R.timer.elapsed = 0; $('btnTimer').textContent = 'Start'; }
+function resetRecording() { rec.pS = rec.pT = rec.cS = rec.cT = 0; act.t = 0; act.pm = 0; act.tr = 0; rec.laps = []; resetWorkoutProgress(); rec.records = []; rec.events = []; rec.startTs = 0; rec.acc = 0; R.dist = 0; R.timer.running = false; R.timer.elapsed = 0; $('btnTimer').textContent = 'Start'; }
 function setTimerRunning(run) {
   if (run === R.timer.running) return;
   R.timer.running = run;
@@ -985,6 +1059,7 @@ function setTimerRunning(run) {
   $('btnTimer').textContent = run ? 'Pause' : 'Resume';
 }
 function finishRide() {
+  saveMaint(true);
   setTimerRunning(false);
   if (W.active && W.stepT >= 1) endStep();
   W.active = false;
@@ -1007,7 +1082,7 @@ function finishRide() {
   } catch (e) { log('FIT export failed: ' + e.message, 'err'); showBanner('FIT export failed: ' + e.message, 'bad'); }
 }
 
-const activeSrc = () => BLE.ready ? BLE : null;
+const activeSrc = () => (BLE.ready && !BLE.calibrating) ? BLE : null;   // no resistance writes during spin-down
 
 /* ============================================================
    Control loop
@@ -1036,8 +1111,12 @@ function tick() {
 
   if (R.timer.running) {
     R.timer.elapsed += dt; R.dist += R.v * dt; rec.acc += dt;
+    { const wp = wkPowerNow(now), cd = (R.cadence != null && now - R.lastCadT < 3000) ? R.cadence : null;
+      if (wp != null) { rec.pS = (rec.pS || 0) + wp * dt; rec.pT = (rec.pT || 0) + dt; }
+      if (cd != null) { rec.cS = (rec.cS || 0) + cd * dt; rec.cT = (rec.cT || 0) + dt; } }
     while (rec.acc >= 1) { rec.acc -= 1; pushRecord(); }
     if (W.active) tickWorkout(dt, now);
+    if (BLE.ready) { M.hours += dt / 3600; M.km += R.v * dt / 1000; const wq = wkPowerNow(now); if (wq != null) M.kJ += wq * dt; saveMaint(); }
     if (PM.connected && crankFresh(now) && cmp.tr.length && now - cmp.tr[cmp.tr.length - 1].t < 3000) {
       act.t += dt; act.pm += cmp.pm[cmp.pm.length - 1].p * dt; act.tr += cmp.tr[cmp.tr.length - 1].p * dt;
     }
@@ -1098,7 +1177,7 @@ function render(now, noPower) {
   $('sRes').textContent = `base ${S.base.toFixed(0)} + aero ${ctl.aeroPct.toFixed(1)} · ${ctl.speedSrc === 'wheel' ? 'wheel' : 'virtual'} ${(ctl.aeroKmh || 0).toFixed(0)} km/h`;
   { const w3 = wkPower3s(now); $('mPow').textContent = w3 == null ? '--' : Math.round(w3); $('mPowS').textContent = crankFresh(now) ? 'crank power meter' : (PM.connected ? 'PM silent → trainer' : 'trainer (no PM)'); } $('mCad').textContent = $('vCad').textContent;
   $('mHR').textContent = $('vHR').textContent; $('mRes').textContent = $('vRes').textContent; $('mResS').textContent = $('sRes').textContent;
-  renderCompare(); renderWorkout(now);
+  renderCompare(); renderWorkout(now); renderService();
   $('timer').textContent = fmtTime(R.timer.elapsed);
   $('recInfo').textContent = rec.records.length ? (R.timer.running ? '● recording ' : 'paused · ') + rec.records.length + ' s' : '';
   $('sentInfo').textContent = 'last sent: ' + (ctl.lastSentDesc || '--') + (BLE.ready ? ` · enc ${BLE.enc}` : '');
@@ -1196,6 +1275,10 @@ function initUI() {
   $('wkStart').onclick = startWorkout;
   $('wkNext').onclick = skipLap;
   $('wkSkip').onclick = skipLap;
+  $('sdBtn').onclick = startSpinDown;
+  $('sdCancel').onclick = async () => { await BLE.enqueue(() => BLE._cp([0x13, 0x02])); sdFinish('idle'); };
+  $('pzBtn').onclick = zeroOffset;
+  $('hcBtn').onclick = runHealthCheck;
   $('actReset').onclick = () => { act.t = 0; act.pm = 0; act.tr = 0; };
   $('wkStop').onclick = () => { if (W.active) { endStep(); W.active = false; W.done = true; log('Workout ended manually'); } };
   document.querySelectorAll('.chipbtn').forEach(b => b.addEventListener('click', () => {
@@ -1390,23 +1473,27 @@ function endStep(skipped) {
     n: W.laps.length + 1, name: s.name, inten: s.inten, setI: s.setI, setN: s.setN, durS: W.stepT,
     avgP: W.pT > 0 ? W.psum / W.pT : null, avgC: W.cT > 0 ? W.csum / W.cT : null, maxP: W.maxP, tgt: stepTarget(s), startTs: W.lapStartTs, endTs: Date.now()
   };
-  W.laps.push(lap); W.lastLap = lap; rec.laps.push({ startTs: lap.startTs, endTs: lap.endTs });
+  W.laps.push(lap); W.lastLap = lap;
+  rec.laps.push({ startTs: lap.startTs, endTs: lap.endTs, durS: lap.durS, avgP: lap.avgP, maxP: lap.maxP, avgC: lap.avgC });
   log('Lap ' + lap.n + ' (' + lap.name + '): ' + fmtMS(lap.durS) + ', avg ' + (lap.avgP == null ? '--' : Math.round(lap.avgP)) + ' W');
   W.idx++;
   if (W.idx >= W.steps.length) { W.active = false; W.done = true; beep(1200, 500); log('Workout complete'); }
   else { startStepClock(); beep(880, 200); }
 }
 function tickWorkout(dt, now) {
-  const s = W.steps[W.idx]; if (!s) return;
-  W.stepT += dt; W.stepD += R.v * dt;
+  const s = W.steps[W.idx]; if (!s || dt <= 1e-9) return;
+  // only the part of this tick that belongs to the current step; the rest is carried into the next step,
+  // so timed laps are exactly their planned length (no 0-250 ms overshoot per step)
+  const use = s.type === 'time' ? Math.min(dt, Math.max(0, s.durS - W.stepT)) : dt;
+  W.stepT += use; W.stepD += R.v * use;
   const wp = wkPowerNow(now);
-  if (wp != null) { W.psum += wp * dt; W.pT += dt; W.maxP = Math.max(W.maxP, wp); }
+  if (wp != null) { W.psum += wp * use; W.pT += use; W.maxP = Math.max(W.maxP, wp); }
   const cad = (R.cadence != null && now - R.lastCadT < 3000) ? R.cadence : null;   // crank PM cadence when connected
-  if (cad != null && cad > 0) { W.csum += cad * dt; W.cT += dt; }                   // pedalling time only (zeros excluded)
+  if (cad != null && cad > 0) { W.csum += cad * use; W.cT += use; }                 // pedalling time only (zeros excluded)
   if (s.type === 'time') {
-    const rem = s.durS - W.stepT, c = Math.ceil(rem);
+    const rem = s.durS - W.stepT, c = Math.ceil(rem - 1e-9);
     if (c <= 3 && c >= 1 && c !== W.cd) { W.cd = c; beep(660, 80); }
-    if (rem <= 0) endStep();
+    if (rem <= 1e-9) { endStep(); if (W.active) tickWorkout(dt - use, now); }
   } else if (s.type === 'distance' && W.stepD >= s.durM) endStep();
 }
 const fmtMS = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -1576,7 +1663,7 @@ function drawProfile() {
   $('wkProfSub').textContent = '· bars show each step\'s target range, line = your lap average';
 }
 
-const PAGES = ['workout', 'live', 'controls', 'power', 'log'];
+const PAGES = ['workout', 'live', 'controls', 'power', 'service', 'log'];
 function showPage(p) {
   if (!PAGES.includes(p)) p = 'workout';
   document.querySelectorAll('.page').forEach(e => e.classList.toggle('show', e.id === 'page-' + p));
@@ -1587,6 +1674,213 @@ function showPage(p) {
 function initNav() {
   document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => showPage(b.dataset.page)));
   showPage((location.hash || '').slice(1) || 'workout');
+}
+
+/* ============================================================
+   Service: device info, calibration, health check, maintenance log
+   ============================================================ */
+const DEV = { trainer: {}, pm: {}, hr: {} };                 // device information + battery per device
+const RATE = { trainer: [], pm: [], hr: [] };               // packet timestamps (last 10 s) for data-rate checks
+function notePacket(k) { const n = performance.now(), a = RATE[k]; a.push(n); while (a.length && n - a[0] > 10000) a.shift(); }
+const pktRate = k => { const n = performance.now(); return RATE[k].filter(t => n - t <= 10000).length / 10; };
+
+async function readDevInfo(server, key) {
+  const info = {};
+  try {
+    const svc = await server.getPrimaryService(BT('180a'));
+    const map = { manufacturer: '2a29', model: '2a24', serial: '2a25', firmware: '2a26', hardware: '2a27', software: '2a28' };
+    for (const [k, u] of Object.entries(map)) {
+      try {
+        const dv = await (await svc.getCharacteristic(BT(u))).readValue();
+        info[k] = new TextDecoder().decode(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)).replace(/\0+$/, '').trim();
+      } catch (e) {}
+    }
+  } catch (e) { info.noDis = true; }
+  try {
+    const ch = await (await server.getPrimaryService(BT('180f'))).getCharacteristic(BT('2a19'));
+    info.battery = (await ch.readValue()).getUint8(0);
+    try { ch.addEventListener('characteristicvaluechanged', e => { DEV[key].battery = e.target.value.getUint8(0); }); await ch.startNotifications(); } catch (e) {}
+  } catch (e) {}
+  DEV[key] = Object.assign(DEV[key] || {}, info);
+  log(key + ' info: ' + JSON.stringify(Object.assign({}, info, { serial: info.serial ? '(read)' : undefined })), 'dim');
+}
+
+/* FTMS Fitness Machine Feature (0x2ACC): two uint32 bit fields */
+const FM_FEAT = ['avg speed', 'cadence', 'total distance', 'inclination', 'elevation gain', 'pace', 'step count', 'resistance level', 'stride count', 'expended energy', 'heart rate', 'MET', 'elapsed time', 'remaining time', 'power', 'force on belt', 'user data retention'];
+const FM_TGT = ['speed target', 'inclination target', 'resistance target', 'power target (ERG)', 'HR target', 'energy target', 'step target', 'stride target', 'distance target', 'time target', '2-zone HR', '3-zone HR', '5-zone HR', 'indoor bike simulation', 'wheel circumference', 'spin-down control', 'cadence target'];
+async function readFtmsFeatures(svc) {
+  try {
+    const dv = await (await svc.getCharacteristic(BT('2acc'))).readValue();
+    const f = dv.getUint32(0, true), t = dv.byteLength >= 8 ? dv.getUint32(4, true) : 0;
+    DEV.trainer.features = FM_FEAT.filter((_, i) => f & (1 << i));
+    DEV.trainer.targets = FM_TGT.filter((_, i) => t & (1 << i));
+    DEV.trainer.spinDownSupported = !!(t & (1 << 15));
+    log('FTMS features: ' + DEV.trainer.features.join(', ') + ' | targets: ' + DEV.trainer.targets.join(', '), 'dim');
+  } catch (e) { DEV.trainer.features = null; }
+}
+
+/* ---------- maintenance log (persisted) ---------- */
+const MKEY = KEY + '.maint';
+let M = { hours: 0, km: 0, kJ: 0, done: {} };
+try { M = Object.assign(M, JSON.parse(localStorage.getItem(MKEY) || '{}')); } catch (e) {}
+let mSaveT = 0;
+function saveMaint(force) { const n = performance.now(); if (!force && n - mSaveT < 30000) return; mSaveT = n; try { localStorage.setItem(MKEY, JSON.stringify(M)); } catch (e) {} }
+const MITEMS = [
+  { id: 'spindown', name: 'Trainer spin-down calibration', days: 30, how: 'Use "Spin-down" above (if the Suito supports it over Bluetooth) or Elite\'s My E-Training app. Warm up 10 min first; redo it after moving the trainer or a big room-temperature change.' },
+  { id: 'pmzero', name: 'Power meter zero offset', days: 1, how: 'Before each ride: "Zero offset" above, crank arms vertical and no weight on the pedals (or in the Magene app).' },
+  { id: 'trainerfw', name: 'Trainer firmware check', days: 60, how: 'Open Elite\'s app (My E-Training) with the Suito awake and install any update. The current firmware is shown in Devices.' },
+  { id: 'pmfw', name: 'Power meter firmware check', days: 60, how: 'Check for updates in the Magene app with the power meter awake.' },
+  { id: 'drivetrain', name: 'Clean cassette & chain on the trainer', hours: 20, how: 'Wipe and re-lube the chain, brush the cassette, check the cassette lockring is tight.' },
+  { id: 'mount', name: 'Check axle, feet & cable', hours: 20, how: 'Thru-axle/QR tight, trainer legs locked, power cable not strained or kinked.' },
+  { id: 'sweat', name: 'Wipe sweat off trainer & bike', hours: 5, how: 'Sweat corrodes the trainer body, bolts and your headset. Use a towel or sweat guard.' },
+];
+function markDone(id) { M.done[id] = { ts: Date.now(), hours: M.hours }; saveMaint(true); log('Maintenance: ' + id + ' done'); renderService(true); }
+function itemStatus(it) {
+  const d = M.done[it.id];
+  if (!d) return { due: true, text: 'not recorded yet' };
+  const ageD = (Date.now() - d.ts) / 86400000, useH = M.hours - (d.hours || 0);
+  const due = (it.days && ageD >= it.days) || (it.hours && useH >= it.hours);
+  const when = new Date(d.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return { due, text: when + ' · ' + (ageD < 1 ? 'today' : Math.floor(ageD) + ' d ago') + (it.hours ? ' · ' + useH.toFixed(1) + ' h ridden since' : '') };
+}
+
+/* ---------- spin-down (FTMS op 0x13 + status 0x14) ---------- */
+const SD = { state: 'idle', lo: null, hi: null, t0: 0 };
+const SD_TEXT = {
+  idle: '', requesting: 'Asking the trainer to start spin-down…',
+  speedup: 'Pedal up to the target speed, then hold it until told to stop.',
+  stop: 'STOP PEDALLING now and let the flywheel coast to a stop. Don\'t touch the pedals.',
+  success: '✔ Spin-down successful.', error: '✖ Spin-down failed. Warm up 10 min, then try again.',
+  unsupported: 'This trainer does not accept spin-down over Bluetooth. Use Elite\'s My E-Training app for calibration.',
+  timeout: 'Spin-down timed out (no result within 2 min).'
+};
+function sdFinish(state) {
+  SD.state = state; BLE.calibrating = false; forceResend();
+  if (state === 'success') markDone('spindown');
+  log('Spin-down: ' + state, state === 'success' ? 'rx' : 'warn');
+}
+async function startSpinDown() {
+  if (!BLE.ready) { SD.state = 'idle'; showBanner('Connect the trainer first.', 'warn'); return; }
+  if (SD.state === 'requesting' || SD.state === 'speedup' || SD.state === 'stop') return;
+  BLE.calibrating = true; SD.state = 'requesting'; SD.t0 = performance.now(); SD.lo = SD.hi = null;
+  const code = await BLE.enqueue(() => BLE._cp([0x13, 0x01]));
+  if (code !== 1) { sdFinish(code === 2 ? 'unsupported' : 'error'); if (code !== 2) SD_TEXT.error = '✖ Spin-down request refused (' + resName(code) + ').'; return; }
+  const r = BLE.lastResp[0x13];
+  if (r && r.length >= 7) { SD.lo = (r[3] | r[4] << 8) / 100; SD.hi = (r[5] | r[6] << 8) / 100; }
+  SD.state = 'speedup';
+}
+function onFtmsStatus(u8) {
+  if (u8[0] === 0x14) {           // Spin Down Status
+    const s = u8[1];
+    if (s === 0x01) SD.state = 'speedup';
+    else if (s === 0x04) SD.state = 'stop';
+    else if (s === 0x02) sdFinish('success');
+    else if (s === 0x03) sdFinish('error');
+  }
+}
+
+/* ---------- power meter zero offset (Cycling Power Control Point 0x2A66, op 0x0C) ---------- */
+const PZ = { state: 'idle', offset: null };
+async function zeroOffset() {
+  if (!PM.connected || !PM.svc) { showBanner('Connect the power meter first.', 'warn'); return; }
+  if (PZ.state === 'running') return;
+  PZ.state = 'running'; PZ.offset = null; renderService(true);
+  try {
+    if (!PM.cpc) {
+      PM.cpc = await PM.svc.getCharacteristic(BT('2a66'));
+      PM.cpc.addEventListener('characteristicvaluechanged', e => {
+        const v = e.target.value, u8 = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+        log('← PM control ' + hex(u8), 'rx'); if (PM.cpWait) PM.cpWait(u8);
+      });
+      await PM.cpc.startNotifications();
+    }
+    const resp = new Promise(res => { PM.cpWait = res; setTimeout(() => res(null), 15000); });
+    log('→ PM control 0c (Start Offset Compensation)', 'tx');
+    const b = new Uint8Array([0x0C]);
+    if (PM.cpc.writeValueWithResponse) await PM.cpc.writeValueWithResponse(b); else await PM.cpc.writeValue(b);
+    const u8 = await resp; PM.cpWait = null;
+    if (!u8) PZ.state = 'timeout';
+    else if (u8[0] === 0x20 && u8[1] === 0x0C && u8[2] === 0x01) {
+      PZ.state = 'success'; PZ.offset = u8.length >= 5 ? ((u8[3] | u8[4] << 8) << 16 >> 16) : null; markDone('pmzero');
+    } else PZ.state = u8[2] === 0x02 ? 'unsupported' : 'failed';
+  } catch (e) { PZ.state = 'failed'; log('Zero offset error: ' + (e && e.message || e), 'err'); }
+  log('Zero offset: ' + PZ.state + (PZ.offset != null ? ' (offset ' + PZ.offset + ')' : ''));
+  renderService(true);
+}
+const PZ_TEXT = { idle: '', running: 'Calibrating… keep the crank still, no weight on the pedals.', success: '✔ Zero offset done.', failed: '✖ Zero offset failed — unclip, crank vertical, try again.', unsupported: 'This power meter does not accept zero offset over Bluetooth — use the Magene app.', timeout: 'No answer within 15 s — wake the power meter (spin the crank) and try again.' };
+
+/* ---------- health check ---------- */
+function runHealthCheck() {
+  const out = [], add = (st, t) => out.push({ st, t });
+  const now = performance.now();
+  if (!BLE.ready) add('bad', 'Trainer not connected.');
+  else {
+    const r = pktRate('trainer');
+    add(r >= 0.8 ? 'ok' : 'warn', 'Trainer data: ' + r.toFixed(1) + ' packets/s' + (r < 0.8 ? ' — low; move the iPad/PC closer or reduce Bluetooth interference.' : ''));
+    add(R.wheel != null && now - (R.wheelT || 0) < 3000 ? 'ok' : 'warn', R.wheel != null && now - (R.wheelT || 0) < 3000 ? 'Wheel speed received (aero uses it).' : 'No wheel speed from the trainer — aero falls back to virtual speed. Pedal to check.');
+    add(BLE.lastResCode === 1 ? 'ok' : BLE.lastResCode == null ? 'info' : 'bad', BLE.lastResCode == null ? 'No resistance command sent yet.' : 'Last resistance command: ' + resName(BLE.lastResCode) + ' (encoding ' + BLE.enc + ').');
+    add(BLE.range && !BLE.range.fallback ? 'ok' : 'warn', BLE.range && !BLE.range.fallback ? 'Resistance range read from trainer.' : 'Resistance range not readable — using fallback 0–100.');
+    if (DEV.trainer.firmware) add('info', 'Trainer firmware ' + DEV.trainer.firmware + ' — check Elite\'s app for a newer version.');
+  }
+  if (!PM.connected) add('warn', 'Power meter not connected — workouts will use trainer power.');
+  else {
+    const r = pktRate('pm');
+    add(r >= 0.8 ? 'ok' : 'warn', 'Power meter data: ' + r.toFixed(1) + ' packets/s.');
+    add(now - PM.lastCadT < 3000 ? 'ok' : 'warn', now - PM.lastCadT < 3000 ? 'Crank cadence received.' : 'No crank cadence yet — pedal to check.');
+    if (DEV.pm.battery != null) add(DEV.pm.battery >= 20 ? 'ok' : 'warn', 'Power meter battery ' + DEV.pm.battery + ' %' + (DEV.pm.battery < 20 ? ' — charge soon.' : '.'));
+    const z = M.done.pmzero; add(z && Date.now() - z.ts < 86400000 ? 'ok' : 'warn', z && Date.now() - z.ts < 86400000 ? 'Zero offset done today.' : 'Zero offset not done today.');
+  }
+  if (PM.connected && BLE.ready) {
+    const a = cmpAvg(cmp.pm, 30000), b = cmpAvg(cmp.tr, 30000);
+    if (a != null && b != null && a >= 50) { const d = (b - a) / a * 100; add(Math.abs(d) <= 3 ? 'ok' : Math.abs(d) <= 6 ? 'warn' : 'bad', 'Trainer vs crank (30 s): ' + (d >= 0 ? '+' : '') + d.toFixed(1) + ' %' + (Math.abs(d) > 3 ? ' — consider a spin-down and a zero offset.' : '.')); }
+    else add('info', 'Pedal steadily for 30 s above 50 W to compare trainer vs crank power.');
+  }
+  if (HR.connected && DEV.hr.battery != null) add(DEV.hr.battery >= 20 ? 'ok' : 'warn', 'HR strap battery ' + DEV.hr.battery + ' %.');
+  const due = MITEMS.filter(it => itemStatus(it).due).map(it => it.name);
+  add(due.length ? 'warn' : 'ok', due.length ? 'Maintenance due: ' + due.join(', ') + '.' : 'All maintenance up to date.');
+  const ic = { ok: '✔', warn: '⚠', bad: '✖', info: 'ℹ' };
+  $('hcList').innerHTML = out.map(x => '<li class="' + x.st + '"><b>' + ic[x.st] + '</b>' + x.t.replace(/</g, '&lt;') + '</li>').join('');
+  $('hcTime').textContent = 'Checked ' + new Date().toLocaleTimeString();
+}
+
+/* ---------- render ---------- */
+let svcT = 0;
+const setHTML = (id, h) => { const e = $(id); if (e.__h !== h) { e.__h = h; e.innerHTML = h; } };
+function renderService(force) {
+  const n = performance.now();
+  if ((SD.state === 'requesting' || SD.state === 'speedup' || SD.state === 'stop') && n - SD.t0 > 120000) sdFinish('timeout');
+  if (!force && n - svcT < 1000) return; svcT = n;
+  const due = MITEMS.filter(it => itemStatus(it).due).length;
+  $('svcBadge').textContent = due ? due : ''; $('svcBadge').style.display = due ? 'inline-block' : 'none';
+  if (!$('page-service').classList.contains('show') && !force) return;
+  const row = (k, v) => v == null || v === '' ? '' : '<tr><td>' + k + '</td><td>' + String(v).replace(/</g, '&lt;') + '</td></tr>';
+  const card = (title, on, d, k, extra) => '<div class="devcard"><div class="devhead"><i class="' + (on ? 'on' : '') + '"></i>' + title + '</div>' + (on || d.model ?
+    '<table class="kv">' + row('Name', d.name) + row('Manufacturer', d.manufacturer) + row('Model', d.model) + row('Firmware', d.firmware) + row('Hardware', d.hardware) + row('Software', d.software) + row('Serial', d.serial) +
+    row('Battery', d.battery != null ? d.battery + ' %' : null) + row('Data rate', on ? pktRate(k).toFixed(1) + ' packets/s' : null) + (extra || '') + '</table>' : '<div class="hint">Not connected</div>') + '</div>';
+  const tExtra = row('Resistance range', BLE.range ? (BLE.range.fallback ? 'not readable (fallback 0–100)' : (BLE.range.min * 0.1).toFixed(1) + ' – ' + (BLE.range.max * 0.1).toFixed(1) + ' (step ' + (BLE.range.inc * 0.1).toFixed(1) + ')') : null) +
+    row('Encoding', BLE.ready ? BLE.enc : null) + row('Supports', DEV.trainer.targets ? DEV.trainer.targets.join(', ') : null);
+  setHTML('devCards', card('Trainer', BLE.ready, Object.assign({ name: BLE.dev && BLE.dev.name }, DEV.trainer), 'trainer', tExtra) +
+    card('Power meter', PM.connected, Object.assign({ name: PM.dev && PM.dev.name }, DEV.pm), 'pm') +
+    card('Heart rate', HR.connected, Object.assign({ name: HR.dev && HR.dev.name }, DEV.hr), 'hr'));
+  // calibration
+  $('sdMsg').textContent = SD_TEXT[SD.state] || '';
+  $('sdMsg').className = 'calmsg ' + (SD.state === 'success' ? 'ok' : (SD.state === 'error' || SD.state === 'timeout' || SD.state === 'unsupported') ? 'bad' : SD.state === 'stop' ? 'warn' : '');
+  const busy = SD.state === 'requesting' || SD.state === 'speedup' || SD.state === 'stop';
+  $('sdLive').style.display = busy ? 'flex' : 'none';
+  $('sdSpeed').textContent = R.wheel != null ? R.wheel.toFixed(1) : '--';
+  $('sdTarget').textContent = SD.lo != null ? SD.lo.toFixed(0) + '–' + SD.hi.toFixed(0) + ' km/h' : '—';
+  $('sdBtn').disabled = busy; $('sdCancel').style.display = busy ? '' : 'none';
+  $('sdSupport').textContent = !BLE.ready ? 'Connect the trainer to check support.' : DEV.trainer.targets ? (DEV.trainer.spinDownSupported ? 'Trainer reports spin-down support ✔' : 'Trainer does not list spin-down support — the app may still try; if refused, use My E-Training.') : '';
+  $('pzMsg').textContent = PZ_TEXT[PZ.state] + (PZ.offset != null ? ' Offset value: ' + PZ.offset : '');
+  $('pzMsg').className = 'calmsg ' + (PZ.state === 'success' ? 'ok' : (PZ.state === 'failed' || PZ.state === 'unsupported' || PZ.state === 'timeout') ? 'bad' : '');
+  $('pzBtn').disabled = PZ.state === 'running';
+  // odometer + maintenance
+  $('odoH').textContent = M.hours.toFixed(1); $('odoKm').textContent = M.km.toFixed(0); $('odoKj').textContent = Math.round(M.kJ / 1000);
+  setHTML('mList', MITEMS.map(it => { const st = itemStatus(it);
+    return '<div class="mitem"><div class="mmain"><div class="mname">' + it.name + ' <span class="mtag ' + (st.due ? 'due' : 'ok') + '">' + (st.due ? 'DUE' : 'OK') + '</span></div>' +
+      '<div class="mmeta">Every ' + (it.days ? it.days + (it.days === 1 ? ' day' : ' days') : '') + (it.days && it.hours ? ' or ' : '') + (it.hours ? it.hours + ' h of riding' : '') + ' · last: ' + st.text + '</div>' +
+      '<div class="mhow">' + it.how + '</div></div><button class="mbtn" data-done="' + it.id + '">Mark done</button></div>'; }).join(''));
+  document.querySelectorAll('[data-done]').forEach(b => b.onclick = () => markDone(b.dataset.done));
 }
 
 /* ---------- Chart ---------- */
