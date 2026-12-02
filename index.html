@@ -179,7 +179,6 @@ canvas#chart{width:100%;height:100%;display:block}
 #cmpNote{color:var(--dim);font-size:13px;margin-top:8px}
 
 /* ---------- service ---------- */
-.navbadge{display:none;background:var(--bad);color:#fff;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:2px}
 .hclist{list-style:none;margin:0;padding:0}
 .hclist li{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.35}
 .hclist li b{width:18px;flex:none}
@@ -193,11 +192,6 @@ canvas#chart{width:100%;height:100%;display:block}
 .svcp{margin:4px 0 8px;color:#c3cfdd;font-size:14px;line-height:1.45}
 .calmsg{font-size:16px;font-weight:700;min-height:24px;margin:10px 0}.calmsg.ok{color:var(--ok)}.calmsg.bad{color:var(--bad)}.calmsg.warn{color:var(--warn);font-size:22px}
 .sdlive{gap:34px;margin:10px 0}.sdlive b{font-size:36px;font-variant-numeric:tabular-nums;margin-right:4px}
-.odo{display:flex;flex-wrap:wrap;gap:12px 36px;margin-bottom:6px}.odo b{font-size:28px;font-variant-numeric:tabular-nums;margin-right:4px}
-.mitem{display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
-.mmain{flex:1;min-width:0}.mname{font-weight:700}.mmeta{font-size:12px;color:var(--dim);margin:2px 0}.mhow{font-size:13px;color:#c3cfdd}
-.mtag{font-size:11px;padding:1px 7px;border-radius:6px;margin-left:6px}.mtag.ok{background:#14532d;color:#bbf7d0}.mtag.due{background:#7c2d12;color:#fed7aa}
-.mbtn{flex:none}
 @media (max-width:700px){.g2b{grid-template-columns:1fr}}
 
 /* ---------- log ---------- */
@@ -276,7 +270,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     <button data-page="live">Live</button>
     <button data-page="controls">Controls</button>
     <button data-page="power">Power check</button>
-    <button data-page="service">Service<span id="svcBadge" class="navbadge"></span></button>
+    <button data-page="service">Service</button>
     <button data-page="log">Debug log</button>
   </nav>
 </header>
@@ -341,7 +335,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   <div class="stats">
     <div class="stat"><div class="sl">Power (3 s)</div><div class="sv" style="color:var(--pow)"><span id="mPow">--</span><small>W</small></div><div class="ss" id="mPowS">&nbsp;</div></div>
     <div class="stat"><div class="sl">Cadence</div><div class="sv"><span id="mCad">--</span><small>rpm</small></div><div class="ss">&nbsp;</div></div>
-    <div class="stat"><div class="sl">Heart rate</div><div class="sv" style="color:var(--hr)"><span id="mHR">--</span><small>bpm</small></div><div class="ss">&nbsp;</div></div>
+    <div class="stat"><div class="sl">Heart rate</div><div class="sv" style="color:var(--hr)"><span id="mHR">--</span><small>bpm</small></div><div class="ss" id="mHRs">&nbsp;</div></div>
     <div class="stat"><div class="sl">Resistance</div><div class="sv" style="color:var(--res)"><span id="mRes">--</span><small>%</small></div><div class="ss" id="mResS">&nbsp;</div></div>
     <div class="stat"><div class="sl">Last lap avg</div><div class="sv"><span id="wkLastV">--</span><small>W</small></div><div class="ss" id="wkLastS">&nbsp;</div></div>
     <div class="stat"><div class="sl">Workout left</div><div class="sv"><span id="wkLeftV">--</span></div><div class="ss" id="wkLeftS">&nbsp;</div></div>
@@ -360,7 +354,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     <div class="tile pow" id="tPow"><div class="lab">Power (3 s)<span class="badge" id="noPow">NO POWER</span></div><div class="val"><span id="vPow">--</span><span class="unit">W</span></div><div class="sub" id="sPow">&nbsp;</div></div>
     <div class="tile cad"><div class="lab">Cadence</div><div class="val"><span id="vCad">--</span><span class="unit">rpm</span></div><div class="sub">&nbsp;</div></div>
     <div class="tile spd"><div class="lab">Virtual speed</div><div class="val"><span id="vSpd">0.0</span><span class="unit">km/h</span></div><div class="sub" id="sSpd">&nbsp;</div></div>
-    <div class="tile hr"><div class="lab">Heart rate</div><div class="val"><span id="vHR">--</span><span class="unit">bpm</span></div><div class="sub">&nbsp;</div></div>
+    <div class="tile hr"><div class="lab">Heart rate</div><div class="val"><span id="vHR">--</span><span class="unit">bpm</span></div><div class="sub" id="sHR">&nbsp;</div></div>
     <div class="tile res"><div class="lab">Resistance (target)</div><div class="val"><span id="vRes">--</span><span class="unit">%</span></div><div class="sub" id="sRes">&nbsp;</div></div>
   </div>
   <div class="hint" id="sentInfo" style="margin-top:12px">last sent: --</div>
@@ -486,12 +480,6 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
       <div id="pzMsg" class="calmsg"></div>
       <button id="pzBtn" class="primary">Zero offset</button>
     </div>
-  </div>
-  <div class="card" style="margin-top:14px">
-    <div class="chead">Maintenance log</div>
-    <div class="odo"><div><span class="sl">Trainer ride time</span><b id="odoH">0</b> h</div><div><span class="sl">Virtual distance</span><b id="odoKm">0</b> km</div><div><span class="sl">Work</span><b id="odoKj">0</b> kJ</div></div>
-    <div id="mList"></div>
-    <div class="hint" style="margin-top:8px">Ride time counts while the trainer is connected and the ride timer runs. Stored on this device only. Intervals are general guidelines — follow Elite's and Magene's manuals where they differ.</div>
   </div>
 </section>
 
@@ -1045,7 +1033,6 @@ function setTimerRunning(run) {
   $('btnTimer').textContent = run ? 'Pause' : 'Resume';
 }
 function finishRide() {
-  saveMaint(true);
   setTimerRunning(false);
   if (W.active && W.stepT >= 1) endStep();
   W.active = false;
@@ -1102,7 +1089,6 @@ function tick() {
       if (cd != null) { rec.cS = (rec.cS || 0) + cd * dt; rec.cT = (rec.cT || 0) + dt; } }
     while (rec.acc >= 1) { rec.acc -= 1; pushRecord(); }
     if (W.active) tickWorkout(dt, now);
-    if (BLE.ready) { M.hours += dt / 3600; M.km += R.v * dt / 1000; const wq = wkPowerNow(now); if (wq != null) M.kJ += wq * dt; saveMaint(); }
     if (PM.connected && crankFresh(now) && cmp.tr.length && now - cmp.tr[cmp.tr.length - 1].t < 3000) {
       act.t += dt; act.pm += cmp.pm[cmp.pm.length - 1].p * dt; act.tr += cmp.tr[cmp.tr.length - 1].p * dt;
     }
@@ -1162,6 +1148,8 @@ function render(now, noPower) {
   $('vRes').textContent = ctl.cur.toFixed(1);
   $('sRes').textContent = `base ${S.base.toFixed(0)} + aero ${ctl.aeroPct.toFixed(1)} · ${ctl.wheelOk ? 'wheel ' + ctl.aeroKmh.toFixed(0) + ' km/h' : 'no wheel speed'}`;
   { const w3 = wkPower3s(now); $('mPow').textContent = w3 == null ? '--' : Math.round(w3); $('mPowS').textContent = crankFresh(now) ? 'crank power meter' : (PM.connected ? 'PM silent → trainer' : 'trainer (no PM)'); } $('mCad').textContent = $('vCad').textContent;
+  { const t = hrBattText(); $('sHR').textContent = t || ' '; $('mHRs').textContent = t || ' ';
+    const low = HR.connected && DEV.hr.battery != null && DEV.hr.battery < 20; $('sHR').style.color = $('mHRs').style.color = low ? 'var(--warn)' : ''; }
   $('mHR').textContent = $('vHR').textContent; $('mRes').textContent = $('vRes').textContent; $('mResS').textContent = $('sRes').textContent;
   renderCompare(); renderWorkout(now); renderService();
   $('timer').textContent = fmtTime(R.timer.elapsed);
@@ -1661,7 +1649,7 @@ function initNav() {
 }
 
 /* ============================================================
-   Service: device info, calibration, health check, maintenance log
+   Service: device info, calibration, health check
    ============================================================ */
 const DEV = { trainer: {}, pm: {}, hr: {} };                 // device information + battery per device
 const RATE = { trainer: [], pm: [], hr: [] };               // packet timestamps (last 10 s) for data-rate checks
@@ -1684,9 +1672,18 @@ async function readDevInfo(server, key) {
     const ch = await (await server.getPrimaryService(BT('180f'))).getCharacteristic(BT('2a19'));
     info.battery = (await ch.readValue()).getUint8(0);
     try { ch.addEventListener('characteristicvaluechanged', e => { DEV[key].battery = e.target.value.getUint8(0); }); await ch.startNotifications(); } catch (e) {}
-  } catch (e) {}
+  } catch (e) { info.battery = null; }   // device has no Battery service: report "not reported", not a stale value
+  info.batteryTried = true;
   DEV[key] = Object.assign(DEV[key] || {}, info);
   log(key + ' info: ' + JSON.stringify(Object.assign({}, info, { serial: info.serial ? '(read)' : undefined })), 'dim');
+}
+
+// HR strap battery line for the Live / Workout heart-rate tiles ('' when the strap isn't connected)
+function hrBattText() {
+  if (!HR.connected) return '';
+  const b = DEV.hr.battery;
+  if (b != null) return 'strap battery ' + b + ' %' + (b < 20 ? ' · low' : '');
+  return DEV.hr.batteryTried ? 'strap doesn\'t report battery' : 'reading battery…';
 }
 
 /* FTMS Fitness Machine Feature (0x2ACC): two uint32 bit fields */
@@ -1703,30 +1700,7 @@ async function readFtmsFeatures(svc) {
   } catch (e) { DEV.trainer.features = null; }
 }
 
-/* ---------- maintenance log (persisted) ---------- */
-const MKEY = KEY + '.maint';
-let M = { hours: 0, km: 0, kJ: 0, done: {} };
-try { M = Object.assign(M, JSON.parse(localStorage.getItem(MKEY) || '{}')); } catch (e) {}
-let mSaveT = 0;
-function saveMaint(force) { const n = performance.now(); if (!force && n - mSaveT < 30000) return; mSaveT = n; try { localStorage.setItem(MKEY, JSON.stringify(M)); } catch (e) {} }
-const MITEMS = [
-  { id: 'spindown', name: 'Trainer spin-down calibration', days: 30, how: 'Use "Spin-down" above (if the Suito supports it over Bluetooth) or Elite\'s My E-Training app. Warm up 10 min first; redo it after moving the trainer or a big room-temperature change.' },
-  { id: 'pmzero', name: 'Power meter zero offset', days: 1, how: 'Before each ride: "Zero offset" above, crank arms vertical and no weight on the pedals (or in the Magene app).' },
-  { id: 'trainerfw', name: 'Trainer firmware check', days: 60, how: 'Open Elite\'s app (My E-Training) with the Suito awake and install any update. The current firmware is shown in Devices.' },
-  { id: 'pmfw', name: 'Power meter firmware check', days: 60, how: 'Check for updates in the Magene app with the power meter awake.' },
-  { id: 'drivetrain', name: 'Clean cassette & chain on the trainer', hours: 20, how: 'Wipe and re-lube the chain, brush the cassette, check the cassette lockring is tight.' },
-  { id: 'mount', name: 'Check axle, feet & cable', hours: 20, how: 'Thru-axle/QR tight, trainer legs locked, power cable not strained or kinked.' },
-  { id: 'sweat', name: 'Wipe sweat off trainer & bike', hours: 5, how: 'Sweat corrodes the trainer body, bolts and your headset. Use a towel or sweat guard.' },
-];
-function markDone(id) { M.done[id] = { ts: Date.now(), hours: M.hours }; saveMaint(true); log('Maintenance: ' + id + ' done'); renderService(true); }
-function itemStatus(it) {
-  const d = M.done[it.id];
-  if (!d) return { due: true, text: 'not recorded yet' };
-  const ageD = (Date.now() - d.ts) / 86400000, useH = M.hours - (d.hours || 0);
-  const due = (it.days && ageD >= it.days) || (it.hours && useH >= it.hours);
-  const when = new Date(d.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  return { due, text: when + ' · ' + (ageD < 1 ? 'today' : Math.floor(ageD) + ' d ago') + (it.hours ? ' · ' + useH.toFixed(1) + ' h ridden since' : '') };
-}
+try { localStorage.removeItem(KEY + '.maint'); } catch (e) {}   // maintenance log removed 2026-12-02: clear its old stored data
 
 /* ---------- spin-down (FTMS op 0x13 + status 0x14) ---------- */
 const SD = { state: 'idle', lo: null, hi: null, t0: 0 };
@@ -1740,7 +1714,6 @@ const SD_TEXT = {
 };
 function sdFinish(state) {
   SD.state = state; BLE.calibrating = false; forceResend();
-  if (state === 'success') markDone('spindown');
   log('Spin-down: ' + state, state === 'success' ? 'rx' : 'warn');
 }
 async function startSpinDown() {
@@ -1785,7 +1758,7 @@ async function zeroOffset() {
     const u8 = await resp; PM.cpWait = null;
     if (!u8) PZ.state = 'timeout';
     else if (u8[0] === 0x20 && u8[1] === 0x0C && u8[2] === 0x01) {
-      PZ.state = 'success'; PZ.offset = u8.length >= 5 ? ((u8[3] | u8[4] << 8) << 16 >> 16) : null; markDone('pmzero');
+      PZ.state = 'success'; PZ.offset = u8.length >= 5 ? ((u8[3] | u8[4] << 8) << 16 >> 16) : null;
     } else PZ.state = u8[2] === 0x02 ? 'unsupported' : 'failed';
   } catch (e) { PZ.state = 'failed'; log('Zero offset error: ' + (e && e.message || e), 'err'); }
   log('Zero offset: ' + PZ.state + (PZ.offset != null ? ' (offset ' + PZ.offset + ')' : ''));
@@ -1812,16 +1785,15 @@ function runHealthCheck() {
     add(r >= 0.8 ? 'ok' : 'warn', 'Power meter data: ' + r.toFixed(1) + ' packets/s.');
     add(now - PM.lastCadT < 3000 ? 'ok' : 'warn', now - PM.lastCadT < 3000 ? 'Crank cadence received.' : 'No crank cadence yet — pedal to check.');
     if (DEV.pm.battery != null) add(DEV.pm.battery >= 20 ? 'ok' : 'warn', 'Power meter battery ' + DEV.pm.battery + ' %' + (DEV.pm.battery < 20 ? ' — charge soon.' : '.'));
-    const z = M.done.pmzero; add(z && Date.now() - z.ts < 86400000 ? 'ok' : 'warn', z && Date.now() - z.ts < 86400000 ? 'Zero offset done today.' : 'Zero offset not done today.');
   }
   if (PM.connected && BLE.ready) {
     const a = cmpAvg(cmp.pm, 30000), b = cmpAvg(cmp.tr, 30000);
     if (a != null && b != null && a >= 50) { const d = (b - a) / a * 100; add(Math.abs(d) <= 3 ? 'ok' : Math.abs(d) <= 6 ? 'warn' : 'bad', 'Trainer vs crank (30 s): ' + (d >= 0 ? '+' : '') + d.toFixed(1) + ' %' + (Math.abs(d) > 3 ? ' — consider a spin-down and a zero offset.' : '.')); }
     else add('info', 'Pedal steadily for 30 s above 50 W to compare trainer vs crank power.');
   }
-  if (HR.connected && DEV.hr.battery != null) add(DEV.hr.battery >= 20 ? 'ok' : 'warn', 'HR strap battery ' + DEV.hr.battery + ' %.');
-  const due = MITEMS.filter(it => itemStatus(it).due).map(it => it.name);
-  add(due.length ? 'warn' : 'ok', due.length ? 'Maintenance due: ' + due.join(', ') + '.' : 'All maintenance up to date.');
+  if (!HR.connected) add('info', 'HR strap not connected.');
+  else if (DEV.hr.battery != null) add(DEV.hr.battery >= 20 ? 'ok' : 'warn', 'HR strap battery ' + DEV.hr.battery + ' %' + (DEV.hr.battery < 20 ? ' — replace or charge soon.' : '.'));
+  else add('info', DEV.hr.batteryTried ? 'HR strap doesn\'t report its battery level over Bluetooth.' : 'Reading HR strap battery…');
   const ic = { ok: '✔', warn: '⚠', bad: '✖', info: 'ℹ' };
   $('hcList').innerHTML = out.map(x => '<li class="' + x.st + '"><b>' + ic[x.st] + '</b>' + x.t.replace(/</g, '&lt;') + '</li>').join('');
   $('hcTime').textContent = 'Checked ' + new Date().toLocaleTimeString();
@@ -1834,13 +1806,11 @@ function renderService(force) {
   const n = performance.now();
   if ((SD.state === 'requesting' || SD.state === 'speedup' || SD.state === 'stop') && n - SD.t0 > 120000) sdFinish('timeout');
   if (!force && n - svcT < 1000) return; svcT = n;
-  const due = MITEMS.filter(it => itemStatus(it).due).length;
-  $('svcBadge').textContent = due ? due : ''; $('svcBadge').style.display = due ? 'inline-block' : 'none';
   if (!$('page-service').classList.contains('show') && !force) return;
   const row = (k, v) => v == null || v === '' ? '' : '<tr><td>' + k + '</td><td>' + String(v).replace(/</g, '&lt;') + '</td></tr>';
   const card = (title, on, d, k, extra) => '<div class="devcard"><div class="devhead"><i class="' + (on ? 'on' : '') + '"></i>' + title + '</div>' + (on || d.model ?
     '<table class="kv">' + row('Name', d.name) + row('Manufacturer', d.manufacturer) + row('Model', d.model) + row('Firmware', d.firmware) + row('Hardware', d.hardware) + row('Software', d.software) + row('Serial', d.serial) +
-    row('Battery', d.battery != null ? d.battery + ' %' : null) + row('Data rate', on ? pktRate(k).toFixed(1) + ' packets/s' : null) + (extra || '') + '</table>' : '<div class="hint">Not connected</div>') + '</div>';
+    row('Battery', d.battery != null ? d.battery + ' %' : (on && d.batteryTried ? 'not reported' : null)) + row('Data rate', on ? pktRate(k).toFixed(1) + ' packets/s' : null) + (extra || '') + '</table>' : '<div class="hint">Not connected</div>') + '</div>';
   const tExtra = row('Resistance range', BLE.range ? (BLE.range.fallback ? 'not readable (fallback 0–100)' : (BLE.range.min * 0.1).toFixed(1) + ' – ' + (BLE.range.max * 0.1).toFixed(1) + ' (step ' + (BLE.range.inc * 0.1).toFixed(1) + ')') : null) +
     row('Encoding', BLE.ready ? BLE.enc : null) + row('Supports', DEV.trainer.targets ? DEV.trainer.targets.join(', ') : null);
   setHTML('devCards', card('Trainer', BLE.ready, Object.assign({ name: BLE.dev && BLE.dev.name }, DEV.trainer), 'trainer', tExtra) +
@@ -1858,13 +1828,6 @@ function renderService(force) {
   $('pzMsg').textContent = PZ_TEXT[PZ.state] + (PZ.offset != null ? ' Offset value: ' + PZ.offset : '');
   $('pzMsg').className = 'calmsg ' + (PZ.state === 'success' ? 'ok' : (PZ.state === 'failed' || PZ.state === 'unsupported' || PZ.state === 'timeout') ? 'bad' : '');
   $('pzBtn').disabled = PZ.state === 'running';
-  // odometer + maintenance
-  $('odoH').textContent = M.hours.toFixed(1); $('odoKm').textContent = M.km.toFixed(0); $('odoKj').textContent = Math.round(M.kJ / 1000);
-  setHTML('mList', MITEMS.map(it => { const st = itemStatus(it);
-    return '<div class="mitem"><div class="mmain"><div class="mname">' + it.name + ' <span class="mtag ' + (st.due ? 'due' : 'ok') + '">' + (st.due ? 'DUE' : 'OK') + '</span></div>' +
-      '<div class="mmeta">Every ' + (it.days ? it.days + (it.days === 1 ? ' day' : ' days') : '') + (it.days && it.hours ? ' or ' : '') + (it.hours ? it.hours + ' h of riding' : '') + ' · last: ' + st.text + '</div>' +
-      '<div class="mhow">' + it.how + '</div></div><button class="mbtn" data-done="' + it.id + '">Mark done</button></div>'; }).join(''));
-  document.querySelectorAll('[data-done]').forEach(b => b.onclick = () => markDone(b.dataset.done));
 }
 
 /* ---------- Chart ---------- */

@@ -15,7 +15,7 @@ The app has five pages (tabs under the header). The header (connect buttons, rid
 - **Live**: big power / cadence / speed / HR / resistance tiles.
 - **Controls**: base resistance, aero strength, headwind, mass, CdA, Crr.
 - **Power check**: crank power meter vs trainer, and which one drives virtual speed.
-- **Service**: health check, device/firmware/battery info, spin-down, zero offset, maintenance log.
+- **Service**: health check, device/firmware/battery info, spin-down, zero offset.
 - **Debug log**: every Bluetooth write and response.
 
 ## iPad
@@ -35,12 +35,11 @@ Defaults: Aero strength 10, Starts above 30 km/h, Max extra +15 % → base 6 giv
 
 Why not the original design: the first version raised resistance with *virtual speed calculated from power* (× speed²). That is a feedback loop — more resistance → more watts at the same cadence → higher virtual speed → more resistance — so in sprints it kept climbing until you were grinding. Following wheel speed can't feed back like that (more resistance only slows your cadence). The old behaviour was removed (2026-12-02). If the trainer sends no wheel speed, the aero extra is 0 and you ride on base only.
 
-## Service page (maintenance)
-- **Health check** – one tap: trainer/power-meter data rates, wheel speed present, last resistance command result, resistance range, battery levels, zero offset done today, trainer vs crank power (30 s), and maintenance items that are due.
+## Service page
+- **Health check** – one tap: trainer/power-meter data rates, wheel speed present, last resistance command result, resistance range, battery levels (incl. HR strap), trainer vs crank power (30 s).
 - **Devices** – name, manufacturer, model, firmware/hardware/software version, serial, battery and live data rate for the trainer, power meter and HR strap (read from the standard Bluetooth Device Information and Battery services, when the device provides them). Firmware itself must be updated in Elite's My E-Training app / the Magene app.
 - **Trainer spin-down** – uses the standard FTMS spin-down command; follow the on-screen prompts (target speed, then "stop pedalling"). Resistance control pauses while it runs. If the Suito refuses it over Bluetooth, use My E-Training. Not yet tested on a real Suito.
 - **Power meter zero offset** – standard Cycling Power "start offset compensation"; crank vertical, no weight on the pedals.
-- **Maintenance log** – trainer ride time / virtual km / kJ, and reminders (spin-down every 30 days, zero offset daily, firmware checks every 60 days, drivetrain and mount checks every 20 h, sweat wipe every 5 h). Successful spin-down / zero offset are logged automatically; tap *Mark done* for the rest. A red number on the Service tab shows how many are due. Stored on the device only.
 
 ## Accuracy notes
 - Lap power and cadence are time-weighted at 4 Hz from the crank power meter; timed steps end exactly on their planned length (the leftover part of a tick goes to the next step).
@@ -57,7 +56,7 @@ Why not the original design: the first version raised resistance with *virtual s
 ## Using it
 1. **Connect Trainer** → pick the Suito. Debug log should show `0x01` replies to `0x00` (Request Control), `0x07` (Start) and `0x04` (Set Resistance).
 2. Optional: **Connect Power Meter** (any BLE Cycling Power device – pedals, crank, hub). While connected, its power and cadence **override** the trainer's. Falls back to the trainer if it drops out. If your Suito's *power meter link* is on, the **Power check** panel compares the crank power with what the trainer itself broadcasts (MATCH / DIFFERENT, difference in W and %, trainer shown as a dashed orange line on the chart). The **Whole-activity average** card adds up power meter vs trainer over the ride (while the timer runs and both send) and shows both averages, kJ and the difference in W and %. The *Power source for virtual speed* selector picks which of the two drives the virtual speed.
-3. Optional: **Connect HR** (any BLE heart-rate strap/watch broadcasting HR).
+3. Optional: **Connect HR** (any BLE heart-rate strap/watch broadcasting HR). Its battery % shows under the heart-rate number on Live and Workout (or "strap doesn't report battery" if it has no Bluetooth battery service).
 4. Press **Start** on the ride timer to begin recording. Pause/Resume works.
 5. **Finish & Save .FIT** stops the ride and downloads `AeroRide_<date>_<time>.fit` (1 Hz records: power, cadence, HR, virtual speed, virtual distance; plus lap/session/activity summary, sport = indoor cycling). Upload it to Strava, Garmin Connect, TrainingPeaks, etc. If you press *Stop & Disconnect* first, a banner offers the save. Closing the tab with an unsaved ride triggers a browser warning.
 
