@@ -387,22 +387,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
           <button class="chipbtn" data-set="aero" data-v="20">Sprint-heavy <b>20</b></button>
         </div>
         <div id="aeroEx" class="aeroex"></div>
-        <p class="hint">Grinding in sprints &rarr; lower Aero strength or Max extra. Still spinning out &rarr; raise them, or lower "Starts above". Tempo too heavy &rarr; lower Base. The exact watts for a given % depend on the Suito's brake, your gear and cadence, so tune it by feel.</p>
-        <div class="ctl" style="margin:10px 0 0"><label>Aero follows</label>
-          <select id="aeroSrc" style="width:100%"><option value="wheel">Trainer wheel speed (recommended)</option><option value="virtual">Virtual speed from power (old model, can run away)</option></select></div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="chead">Response speed</div>
-      <div class="guide" style="border-top:none;padding-top:0">
-        <p>How fast the <b>virtual speed</b> follows your power. Virtual speed is shown on Live and saved to your ride file. It only drives aero if you choose "Virtual speed from power". With the default wheel-speed aero, resistance follows your cadence within about 1 s whatever this is set to.</p>
-        <div class="chips">
-          <button class="chipbtn" data-set="resp" data-v="1">Road-realistic <b>~5 s / 7 s</b></button>
-          <button class="chipbtn" data-set="resp" data-v="0.6">Smooth <b>~3 s / 3 s</b></button>
-          <button class="chipbtn" data-set="resp" data-v="0.35">Quick <b>~2 s / 1.5 s</b></button>
-          <button class="chipbtn" data-set="resp" data-v="0.2">Snappy <b>~1 s / 1 s</b></button>
-        </div>
-        <p class="hint">Times: how fast virtual speed responds to a jump from 200 W to 700 W and back. Default: Quick.</p>
+        <p class="hint">Grinding in sprints &rarr; lower Aero strength or Max extra. Still spinning out &rarr; raise them, or lower "Starts above". Tempo too heavy &rarr; lower Base. The exact watts for a given % depend on the Suito's brake, your gear and cadence, so tune it by feel. If the trainer isn't sending wheel speed, the aero extra stays at 0 and you ride on Base only.</p>
       </div>
     </div>
     <div class="card">
@@ -411,7 +396,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
         <div class="ctl"><label>Headwind (km/h)</label><input type="number" id="wind" min="-40" max="60" step="1"></div>
         <div class="ctl"><label>Mass (kg)</label><input type="number" id="mass" min="30" max="200" step="0.5"></div>
       </div>
-      <div class="hint" style="margin:-8px 0 16px">Mass = you + bike. Default 83 kg.</div>
+      <div class="hint" style="margin:-8px 0 16px">Mass = you + bike. Default 83 kg. Mass, CdA and Crr only set the <b>virtual speed</b> shown on Live and saved to your ride file. They don't change resistance. Headwind does: it's added to wheel speed for the aero extra.</div>
 
       <div class="guide">
         <div class="ghead"><label for="cda">CdA — air drag (m²)</label><input type="number" id="cda" min="0.1" max="0.8" step="0.01"></div>
@@ -424,7 +409,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
           <button class="chipbtn" data-set="cda" data-v="0.24">Aero bars / TT bike <b>0.24</b></button>
           <button class="chipbtn" data-set="cda" data-v="0.20">Pro TT position <b>0.20</b></button>
         </div>
-        <p class="hint">Higher CdA → lower virtual speed for the same watts → the aero part of the resistance builds <b>more slowly</b>. Lower CdA → you hit high speeds sooner → resistance climbs <b>earlier</b> in a sprint. Default 0.30.</p>
+        <p class="hint">Higher CdA → lower virtual speed for the same watts. Lower CdA → higher virtual speed. Default 0.30.</p>
       </div>
 
       <div class="guide">
@@ -438,7 +423,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
           <button class="chipbtn" data-set="crr" data-v="0.007">Rough road / chipseal <b>0.007</b></button>
           <button class="chipbtn" data-set="crr" data-v="0.010">Gravel <b>0.010</b></button>
         </div>
-        <p class="hint">It mainly matters at low speed (climbing, easy spinning); at sprint speed air drag dominates. Higher Crr → slightly lower virtual speed. Default 0.004 — leave it unless you want a "gravel" feel.</p>
+        <p class="hint">It mainly matters at low speed (climbing, easy spinning); at sprint speed air drag dominates. Higher Crr → slightly lower virtual speed. Default 0.004.</p>
       </div>
 
       <button id="btnReset">Reset settings</button>
@@ -468,9 +453,9 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     <div id="actV" style="font-size:20px;font-weight:800;margin-top:12px"></div>
   </div>
   <div class="card">
-    <div class="chead">Power source for the speed / resistance model</div>
+    <div class="chead">Power source for virtual speed</div>
     <select id="selSrc"><option value="pm">Power meter</option><option value="trainer">Trainer power</option></select>
-    <div class="hint" style="margin-top:8px">Both are always recorded for this comparison; this only chooses which one drives resistance.</div>
+    <div class="hint" style="margin-top:8px">Both are always recorded for this comparison. This only chooses which one drives the virtual speed shown on Live and saved to your ride file. Resistance follows wheel speed, and workouts always use the crank power meter when it's connected.</div>
   </div>
 </section>
 
@@ -532,7 +517,8 @@ const G = 9.81, RHO = 1.2, V_REF = 50 / 3.6;
 const KEY = 'aeroride.v1';
 
 /* ---------- Settings ---------- */
-const DEFAULTS = { base: 6, aero: 10, aStart: 30, aMax: 15, aeroSrc: 'wheel', wind: 0, mass: 83, cda: 0.30, crr: 0.004, src: 'pm', ftp: 200, resp: 0.35 };
+const DEFAULTS = { base: 6, aero: 10, aStart: 30, aMax: 15, wind: 0, mass: 83, cda: 0.30, crr: 0.004, src: 'pm', ftp: 200 };
+const VIRT_RESP = 0.35;   // virtual-speed inertia scale (1 = real road); fixed at the old "Quick" setting
 function loadSettings() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
@@ -542,10 +528,10 @@ function loadSettings() {
     if (typeof DEFAULTS[k] === 'number') o[k] = +o[k];
   }
   if (s.aStart === undefined) o.aero = DEFAULTS.aero;   // old v^2 settings (aero 30) are far too strong for the new linear model
-  if (o.aeroSrc !== 'virtual') o.aeroSrc = 'wheel';
+  delete o.aeroSrc; delete o.resp;   // removed settings (virtual-speed aero, response speed)
   o.base = clamp(o.base, 0, 100); o.aero = clamp(o.aero, 0, 40); o.aStart = clamp(o.aStart, 0, 45); o.aMax = clamp(o.aMax, 0, 50);
   if (o.src !== 'trainer') o.src = 'pm';
-  o.ftp = clamp(o.ftp, 50, 600); o.resp = clamp(o.resp, 0.1, 1);
+  o.ftp = clamp(o.ftp, 50, 600);
   o.mass = clamp(o.mass, 30, 200); o.cda = clamp(o.cda, 0.1, 0.8); o.crr = clamp(o.crr, 0.001, 0.02);
   return o;
 }
@@ -1099,7 +1085,7 @@ function integrateSpeed(P, dt) {
     const Fr = m * G * S.crr;
     const vr = v + w;
     const Fa = 0.5 * RHO * S.cda * vr * Math.abs(vr);
-    v = Math.max(0, v + (Fd - Fr - Fa) / (m * S.resp) * h);   // S.resp scales virtual inertia: 1 = real road, lower = faster response
+    v = Math.max(0, v + (Fd - Fr - Fa) / (m * VIRT_RESP) * h);   // VIRT_RESP scales virtual inertia: 1 = real road, lower = faster response
   }
   R.v = v;
 }
@@ -1126,14 +1112,14 @@ function tick() {
   if (!noPower) integrateSpeed(R.power, dt);             // frozen when power data is missing
 
   // aero resistance
-  // Aero extra follows the TRAINER WHEEL SPEED (gear x cadence) by default. Using power-derived virtual speed
-  // made a feedback loop (more resistance -> more watts -> more virtual speed -> more resistance) that ran away.
+  // Aero extra follows the TRAINER WHEEL SPEED (gear x cadence) only. Power-derived virtual speed made a
+  // feedback loop (more resistance -> more watts -> more virtual speed -> more resistance) and was removed.
   // Linear in speed, because the Suito's magnetic brake already gets heavier with flywheel speed on its own.
+  // No fresh wheel speed -> no aero extra (base only).
   const wheelFresh = R.wheel != null && now - (R.wheelT || 0) < 3000;
   if (wheelFresh) R.wheelS = R.wheelS == null ? R.wheel : R.wheelS + (R.wheel - R.wheelS) * Math.min(1, dt / 0.8);
-  ctl.speedSrc = (S.aeroSrc === 'wheel' && wheelFresh) ? 'wheel' : 'virtual';
-  const kmh = (ctl.speedSrc === 'wheel' ? R.wheelS : R.v * 3.6) + S.wind;
-  ctl.aeroKmh = Math.max(0, kmh);
+  ctl.wheelOk = wheelFresh;
+  ctl.aeroKmh = wheelFresh ? Math.max(0, R.wheelS + S.wind) : 0;
   ctl.aeroPct = ctl.aeroKmh <= S.aStart ? 0 : Math.min(S.aMax, S.aero * (ctl.aeroKmh - S.aStart) / Math.max(5, 50 - S.aStart));
   const desired = clamp(S.base + ctl.aeroPct, 0, 100);
   if (desired > ctl.cur) ctl.cur = Math.min(desired, ctl.cur + 20 * dt);
@@ -1174,7 +1160,7 @@ function render(now, noPower) {
   $('sSpd').textContent = S.wind ? 'wind ' + (S.wind > 0 ? 'head ' : 'tail ') + Math.abs(S.wind) + ' km/h' : ' ';
   $('vHR').textContent = (R.hr != null && now - R.lastHrT < 5000) ? R.hr : '--';
   $('vRes').textContent = ctl.cur.toFixed(1);
-  $('sRes').textContent = `base ${S.base.toFixed(0)} + aero ${ctl.aeroPct.toFixed(1)} · ${ctl.speedSrc === 'wheel' ? 'wheel' : 'virtual'} ${(ctl.aeroKmh || 0).toFixed(0)} km/h`;
+  $('sRes').textContent = `base ${S.base.toFixed(0)} + aero ${ctl.aeroPct.toFixed(1)} · ${ctl.wheelOk ? 'wheel ' + ctl.aeroKmh.toFixed(0) + ' km/h' : 'no wheel speed'}`;
   { const w3 = wkPower3s(now); $('mPow').textContent = w3 == null ? '--' : Math.round(w3); $('mPowS').textContent = crankFresh(now) ? 'crank power meter' : (PM.connected ? 'PM silent → trainer' : 'trainer (no PM)'); } $('mCad').textContent = $('vCad').textContent;
   $('mHR').textContent = $('vHR').textContent; $('mRes').textContent = $('vRes').textContent; $('mResS').textContent = $('sRes').textContent;
   renderCompare(); renderWorkout(now); renderService();
@@ -1216,7 +1202,6 @@ function syncControls() {
   $('aeroEx').innerHTML = [25, 35, 45, 55, 65].map(k => '<div><span>at ' + k + ' km/h</span><b>' + (S.base + ax(k)).toFixed(0) + '%</b><span>' + S.base + ' + ' + ax(k).toFixed(1) + '</span></div>').join('');
   $('aStart').value = S.aStart; $('vAStart').textContent = S.aStart + ' km/h';
   $('aMax').value = S.aMax; $('vAMax').textContent = '+' + S.aMax + '%';
-  $('aeroSrc').value = S.aeroSrc;
   document.querySelectorAll('.chipbtn').forEach(b => b.classList.toggle('on', Math.abs(S[b.dataset.set] - +b.dataset.v) < 1e-6));
   $('selSrc').value = S.src; $('ftp').value = S.ftp;
 }
@@ -1268,7 +1253,6 @@ function initUI() {
   $('aero').addEventListener('input', e => { S.aero = +e.target.value; saveSettings(); syncControls(); });
   $('aStart').addEventListener('input', e => { S.aStart = +e.target.value; saveSettings(); syncControls(); });
   $('aMax').addEventListener('input', e => { S.aMax = +e.target.value; saveSettings(); syncControls(); });
-  $('aeroSrc').addEventListener('change', e => { S.aeroSrc = e.target.value; saveSettings(); syncControls(); log('Aero follows -> ' + S.aeroSrc); });
   bindNum('wind', 'wind', -40, 60); bindNum('mass', 'mass', 30, 200); bindNum('cda', 'cda', 0.1, 0.8); bindNum('crr', 'crr', 0.001, 0.02); bindNum('ftp', 'ftp', 50, 600);
   $('selSrc').addEventListener('change', e => { S.src = e.target.value; saveSettings(); log('Control power source → ' + (S.src === 'pm' ? 'power meter' : 'trainer')); });
   $('wkFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadWorkoutFile(f); });
@@ -1817,7 +1801,7 @@ function runHealthCheck() {
   else {
     const r = pktRate('trainer');
     add(r >= 0.8 ? 'ok' : 'warn', 'Trainer data: ' + r.toFixed(1) + ' packets/s' + (r < 0.8 ? ' — low; move the iPad/PC closer or reduce Bluetooth interference.' : ''));
-    add(R.wheel != null && now - (R.wheelT || 0) < 3000 ? 'ok' : 'warn', R.wheel != null && now - (R.wheelT || 0) < 3000 ? 'Wheel speed received (aero uses it).' : 'No wheel speed from the trainer — aero falls back to virtual speed. Pedal to check.');
+    add(R.wheel != null && now - (R.wheelT || 0) < 3000 ? 'ok' : 'warn', R.wheel != null && now - (R.wheelT || 0) < 3000 ? 'Wheel speed received (aero uses it).' : 'No wheel speed from the trainer — aero extra is off (base resistance only). Pedal to check.');
     add(BLE.lastResCode === 1 ? 'ok' : BLE.lastResCode == null ? 'info' : 'bad', BLE.lastResCode == null ? 'No resistance command sent yet.' : 'Last resistance command: ' + resName(BLE.lastResCode) + ' (encoding ' + BLE.enc + ').');
     add(BLE.range && !BLE.range.fallback ? 'ok' : 'warn', BLE.range && !BLE.range.fallback ? 'Resistance range read from trainer.' : 'Resistance range not readable — using fallback 0–100.');
     if (DEV.trainer.firmware) add('info', 'Trainer firmware ' + DEV.trainer.firmware + ' — check Elite\'s app for a newer version.');

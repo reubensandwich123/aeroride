@@ -2,7 +2,7 @@
 
 Speed-aware resistance control for the **Elite Suito** (Web Bluetooth / FTMS). Single file, no build step.
 
-You set a **base resistance %** (easy spinning). AeroRide integrates a virtual road speed from your power with real cycling physics and adds resistance proportional to speed². Easy at tempo, but in a sprint resistance climbs so you can't spin out. **This is not ERG** – the app never targets a power.
+You set a **base resistance %** (easy spinning). AeroRide adds a small, capped extra as the trainer's **wheel speed** rises (see *Aero strength explained*). Easy at tempo, but heavier in a sprint so you can't spin out. It also shows and records a **virtual road speed** calculated from your power (display and ride file only; it doesn't change resistance). **This is not ERG** – the app never targets a power.
 
 ## Open it
 - Double-click `index.html` (opens from `file://`), **or** run `npx serve` in this folder and open the localhost URL.
@@ -14,7 +14,7 @@ The app has five pages (tabs under the header). The header (connect buttons, rid
 - **Workout** (opens by default): load a .FIT workout, current step + countdown + set dots, a big **lap average power** with a gauge against the target, the workout profile, quick stats and the lap table.
 - **Live**: big power / cadence / speed / HR / resistance tiles.
 - **Controls**: base resistance, aero strength, headwind, mass, CdA, Crr.
-- **Power check**: crank power meter vs trainer, and which one drives resistance.
+- **Power check**: crank power meter vs trainer, and which one drives virtual speed.
 - **Service**: health check, device/firmware/battery info, spin-down, zero offset, maintenance log.
 - **Debug log**: every Bluetooth write and response.
 
@@ -33,7 +33,7 @@ The Suito's resistance % is the strength of its magnetic brake, and that brake a
 
 Defaults: Aero strength 10, Starts above 30 km/h, Max extra +15 % → base 6 gives 6 % at 25 km/h, 9 % at 35, 14 % at 45, 19 % at 55, max 21 %.
 
-Why not the original design: the first version raised resistance with *virtual speed calculated from power* (× speed²). That is a feedback loop — more resistance → more watts at the same cadence → higher virtual speed → more resistance — so in sprints it kept climbing until you were grinding. Following wheel speed can't feed back like that (more resistance only slows your cadence). The old behaviour is still selectable under *Aero follows* but not recommended.
+Why not the original design: the first version raised resistance with *virtual speed calculated from power* (× speed²). That is a feedback loop — more resistance → more watts at the same cadence → higher virtual speed → more resistance — so in sprints it kept climbing until you were grinding. Following wheel speed can't feed back like that (more resistance only slows your cadence). The old behaviour was removed (2026-12-02). If the trainer sends no wheel speed, the aero extra is 0 and you ride on base only.
 
 ## Service page (maintenance)
 - **Health check** – one tap: trainer/power-meter data rates, wheel speed present, last resistance command result, resistance range, battery levels, zero offset done today, trainer vs crank power (30 s), and maintenance items that are due.
@@ -56,7 +56,7 @@ Why not the original design: the first version raised resistance with *virtual s
 
 ## Using it
 1. **Connect Trainer** → pick the Suito. Debug log should show `0x01` replies to `0x00` (Request Control), `0x07` (Start) and `0x04` (Set Resistance).
-2. Optional: **Connect Power Meter** (any BLE Cycling Power device – pedals, crank, hub). While connected, its power and cadence **override** the trainer's. Falls back to the trainer if it drops out. If your Suito's *power meter link* is on, the **Power check** panel compares the crank power with what the trainer itself broadcasts (MATCH / DIFFERENT, difference in W and %, trainer shown as a dashed orange line on the chart). The **Whole-activity average** card adds up power meter vs trainer over the ride (while the timer runs and both send) and shows both averages, kJ and the difference in W and %. The *Resistance control uses* selector picks which of the two drives the speed/resistance model.
+2. Optional: **Connect Power Meter** (any BLE Cycling Power device – pedals, crank, hub). While connected, its power and cadence **override** the trainer's. Falls back to the trainer if it drops out. If your Suito's *power meter link* is on, the **Power check** panel compares the crank power with what the trainer itself broadcasts (MATCH / DIFFERENT, difference in W and %, trainer shown as a dashed orange line on the chart). The **Whole-activity average** card adds up power meter vs trainer over the ride (while the timer runs and both send) and shows both averages, kJ and the difference in W and %. The *Power source for virtual speed* selector picks which of the two drives the virtual speed.
 3. Optional: **Connect HR** (any BLE heart-rate strap/watch broadcasting HR).
 4. Press **Start** on the ride timer to begin recording. Pause/Resume works.
 5. **Finish & Save .FIT** stops the ride and downloads `AeroRide_<date>_<time>.fit` (1 Hz records: power, cadence, HR, virtual speed, virtual distance; plus lap/session/activity summary, sport = indoor cycling). Upload it to Strava, Garmin Connect, TrainingPeaks, etc. If you press *Stop & Disconnect* first, a banner offers the save. Closing the tab with an unsaved ride triggers a browser warning.
@@ -76,12 +76,11 @@ The Connect buttons need **Web Bluetooth**: open `index.html` in **Google Chrome
 ## Tuning
 - **Base %** – resistance when you're soft-pedalling. ↑/↓ keys = ±1 %.
 - **Aero strength / Starts above / Max extra** – see *Aero strength explained*. Grinding in sprints → lower Aero strength or Max extra; spinning out → raise them.
-- **Headwind** raises the effective airspeed (so more resistance at the same speed). **Mass** (rider+bike) and **CdA** change how fast virtual speed builds.
-- **Response speed** (Controls page): scales the virtual bike's inertia. Road-realistic (1.0) takes ~5 s to add 8 % in a sprint and ~7 s to drop 8 % when you ease off; **Quick (0.35, default)** ~2 s / ~1.5 s; Snappy (0.2) ~1 s. Steady-state resistance is unchanged.
+- **Headwind** is added to wheel speed for the aero extra (more resistance at the same speed). **Mass** (rider+bike), **CdA** and **Crr** only shape the virtual speed shown on Live and saved to the ride file. Its response is fixed (inertia scale 0.35: about 2 s to follow a jump from 200 W to 700 W).
 - Rate limits: +20 %/s up, −10 %/s down. Commands go out at most every 250 ms, only if changed ≥ 0.5 %, plus a 2 s keep-alive.
 
 ## Safety
-Resistance is always clamped 0–100 %. If **no power data for 3 s**, the virtual speed integration freezes (the aero part of the resistance stays where it was; the base slider still works) and a "NO POWER" badge shows. *Stop & Disconnect* sends the base resistance first.
+Resistance is always clamped 0–100 %. If **no power data for 3 s**, the virtual speed freezes and a "NO POWER" badge shows; resistance is unaffected. If **no wheel speed for 3 s**, the aero extra drops to 0 (base only). *Stop & Disconnect* sends the base resistance first.
 
 ## Troubleshooting
 - **Picker shows no Suito / connect fails** – trainer is busy in another app, asleep (spin the pedals), or out of range. Close other apps, wake it, retry. Windows: toggle Bluetooth off/on.
