@@ -196,6 +196,17 @@ canvas#chart{width:100%;height:100%;display:block}
 #log{background:#070a0f;border:1px solid var(--line);border-radius:10px;height:62vh;overflow:auto;font:12.5px/1.5 Consolas,monospace;padding:10px;white-space:pre-wrap}
 #log .tx{color:#7cc7ff}#log .rx{color:#9be28b}#log .err{color:var(--bad)}#log .warn{color:var(--warn)}#log .dim{color:var(--dim)}
 
+/* ---------- zones ---------- */
+.ztable{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
+.ztable th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line2)}
+.ztable td{padding:6px 8px;border-bottom:1px solid var(--line)}
+.ztable input[type=text]{background:var(--card2);border:1px solid var(--line2);border-radius:8px;padding:7px 9px;width:150px}
+.ztable input[type=number]{width:80px;padding:7px 9px}
+.ztable input[type=color]{width:40px;height:34px;border:0;background:none;padding:0;cursor:pointer}
+.zlegend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:12px;color:var(--text)}
+.zlegend span.dim{opacity:.4}
+.zlegend b{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
 /* ---------- capture planner ---------- */
 canvas#cpProfile{width:100%;height:240px;display:block;touch-action:none;cursor:crosshair}
 .cprule{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
@@ -362,6 +373,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   <div class="card" id="wkProfileCard" style="display:none">
     <div class="chead">Workout profile <span style="font-weight:500;letter-spacing:0;text-transform:none" id="wkProfSub"></span></div>
     <canvas id="wkProfile"></canvas>
+    <div id="zLegend" class="zlegend"></div>
   </div>
 
   <div class="stats">
@@ -398,6 +410,20 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     <details style="margin-top:6px"><summary>All capture points</summary><table id="cpList" class="cplist"></table></details>
   </div>
   <div class="card">
+    <div class="chead">Camera</div>
+    <div class="row" style="align-items:center">
+      <select id="camSrc" style="flex:1;min-width:260px"></select>
+      <button id="camTest" class="primary">Test camera</button>
+      <button id="camFind">Find external cameras</button>
+    </div>
+    <div id="camExtNote" class="svcp" style="display:none;margin-top:10px">
+      <b>Insta360 / GoPro / other camera recording on its own:</b> web pages can't control an Insta360 (it has no public browser connection). So the camera records the whole ride by itself, and AeroRide still runs your capture plan: the on-screen countdown tells you when the moments are, and each moment is saved with its stats. The plan is that after the ride you load the camera's video into AeroRide and it adds the stats overlay at those moments (not built yet).
+      <br><b>Tip:</b> some Insta360 models have a <b>USB webcam mode</b>. Plug it in, tap <b>Find external cameras</b>, and if it shows up you can use it live like the iPad camera. Whether the iPad's browser accepts USB cameras needs testing.
+    </div>
+    <ul id="camStatus" class="hclist" style="margin-top:8px"></ul>
+    <div class="hint">The camera is only used on this device; nothing is uploaded. Leaving this page turns the test preview off.</div>
+  </div>
+  <div class="card">
     <div class="chead">Overlay — stats burned into photos &amp; videos</div>
     <div class="ovgrid">
       <div>
@@ -425,6 +451,12 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 
 <!-- ===================== CONTROLS ===================== -->
 <section id="page-controls" class="page">
+  <div class="card" style="margin-bottom:14px">
+    <div class="chead">Power zones <span class="sp"></span><span class="seg" id="zMode"><button data-m="pct">% of FTP</button><button data-m="w">Watts</button></span></div>
+    <p class="svcp">These colour the workout graph, the capture timeline and the overlay (each step is coloured by the zone of its target midpoint). FTP: <b id="zFtp"></b> W — change it on the Workout page and %-based zones follow. Saved on this device, so they stay after refreshing.</p>
+    <div style="overflow-x:auto"><table class="ztable" id="zTable"></table></div>
+    <div class="row" style="margin-top:10px"><button id="zAdd">+ Add zone</button><button id="zReset">Reset to 7 standard zones</button></div>
+  </div>
   <div class="ctlgrid">
     <div class="card">
       <div class="chead">Resistance</div>
@@ -1290,7 +1322,9 @@ function bindNum(id, key, lo, hi) {
 }
 
 function initUI() {
+  initZones();
   initCapture();
+  initCamera();
   initLock();
   initNav();
   syncControls();
@@ -1299,7 +1333,7 @@ function initUI() {
   $('aero').addEventListener('input', e => { S.aero = +e.target.value; saveSettings(); syncControls(); });
   $('aStart').addEventListener('input', e => { S.aStart = +e.target.value; saveSettings(); syncControls(); });
   $('aMax').addEventListener('input', e => { S.aMax = +e.target.value; saveSettings(); syncControls(); });
-  bindNum('wind', 'wind', -40, 60); bindNum('mass', 'mass', 30, 200); bindNum('cda', 'cda', 0.1, 0.8); bindNum('crr', 'crr', 0.001, 0.02); bindNum('ftp', 'ftp', 50, 600);
+  bindNum('wind', 'wind', -40, 60); bindNum('mass', 'mass', 30, 200); bindNum('cda', 'cda', 0.1, 0.8); bindNum('crr', 'crr', 0.001, 0.02); bindNum('ftp', 'ftp', 50, 600); $('ftp').addEventListener('change', () => { ZVER++; zonesChanged(); });
   $('wkFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadWorkoutFile(f); });
   $('wkStart').onclick = startWorkout;
   $('wkNext').onclick = skipLap;
@@ -1532,7 +1566,7 @@ async function loadWorkoutFile(file) {
   try {
     const msgs = decodeFit(await file.arrayBuffer());
     const w = buildWorkout(msgs, file.name);
-    W.name = w.name; W.steps = w.steps; resetWorkoutProgress(); rec.laps = []; CPsel = null;
+    W.name = w.name; W.steps = w.steps; resetWorkoutProgress(); rec.laps = []; CPsel = null; renderZoneLegend();
     if ($('page-capture').classList.contains('show')) renderCapture();
     const tot = w.steps.reduce((a, s) => a + (s.durS || 0), 0);
     log('Workout loaded: ' + w.name + ', ' + w.steps.length + ' steps, ' + fmtMS(tot) + ' timed');
@@ -1572,7 +1606,9 @@ function renderWorkout(now) {
   if (s) {
     const N = W.steps.length;
     setT($('wkStepV'), s.name);
-    setS(chip, 'display', s.name === s.inten ? 'none' : 'inline-block'); setT(chip, s.inten); setS(chip, 'background', INT_COL[s.inten] || '#94a3b8');
+    { const zz = stepZone(s);
+      if (zz) { setS(chip, 'display', 'inline-block'); setT(chip, 'Z' + zz.n + ' ' + zz.name); setS(chip, 'background', zz.color); setS(chip, 'color', inkOn(zz.color)); }
+      else { setS(chip, 'display', s.name === s.inten ? 'none' : 'inline-block'); setT(chip, s.inten); setS(chip, 'background', INT_COL[s.inten] || '#94a3b8'); setS(chip, 'color', '#0a0e14'); } }
     setT($('wkStepS'), 'Step ' + (W.idx + 1) + ' of ' + N + (W.steps[W.idx + 1] ? '  ·  next: ' + W.steps[W.idx + 1].name : '  ·  last step'));
     let frac = 0;
     if (s.type === 'time') { setT($('wkTimeV'), fmtMS(s.durS - W.stepT)); setT($('wkTimeS'), 'remaining of ' + fmtMS(s.durS)); frac = W.stepT / s.durS; }
@@ -1662,7 +1698,7 @@ function drawProfile() {
   const cs = W.active ? steps[W.idx] : null;
   const cf = !cs ? 0 : cs.type === 'time' ? W.stepT / cs.durS : cs.type === 'distance' ? W.stepD / cs.durM : 0;
   const ll = W.laps[W.laps.length - 1];
-  const key = [w, h, dpr, steps.length, W.name, S.ftp, W.active, W.done, W.idx, W.laps.length, ll ? ll.avgP : '', cs ? Math.round(clamp(cf, 0, 1) * dur(cs) / total * pw) : ''].join('|');
+  const key = [w, h, dpr, steps.length, W.name, S.ftp, ZVER, W.active, W.done, W.idx, W.laps.length, ll ? ll.avgP : '', cs ? Math.round(clamp(cf, 0, 1) * dur(cs) / total * pw) : ''].join('|');
   if (cv.__key === key && cv.__steps === steps) return;
   cv.__key = key; cv.__steps = steps;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
@@ -1675,7 +1711,7 @@ function drawProfile() {
   if (S.ftp) { c.setLineDash([4, 4]); c.strokeStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.moveTo(L, y(S.ftp)); c.lineTo(L + pw, y(S.ftp)); c.stroke(); c.setLineDash([]); c.fillStyle = 'rgba(255,255,255,.55)'; c.textAlign = 'right'; c.fillText('FTP ' + S.ftp + ' W', L + pw - 4, y(S.ftp) - 4); }
   let x = L, curX = null;
   steps.forEach((s, i) => {
-    const bw = Math.max(1, dur(s) / total * pw), t = tg[i], col = INT_COL[s.inten] || '#94a3b8';
+    const bw = Math.max(1, dur(s) / total * pw), t = tg[i], col = stepColor(s);
     const doneStep = (W.active || W.done) && i < W.idx;
     const isCur = W.active && i === W.idx;
     c.globalAlpha = doneStep ? 0.35 : 1;
@@ -1699,7 +1735,7 @@ function drawProfile() {
   });
   if (curX != null) { c.fillStyle = '#fff'; c.fillRect(curX - 1, T, 2, ph); c.beginPath(); c.moveTo(curX - 6, T); c.lineTo(curX + 6, T); c.lineTo(curX, T + 8); c.fill(); }
   c.fillStyle = '#8394aa'; c.textAlign = 'left'; c.fillText('0:00', L, h - 4); c.textAlign = 'right'; c.fillText(fmtMS(total), L + pw, h - 4);
-  setT($('wkProfSub'), '· bars show each step\'s target range, line = your lap average');
+  setT($('wkProfSub'), '· bars = each step\'s target range, coloured by your zones; line = your lap average');
 }
 
 const PAGES = ['workout', 'capture', 'live', 'controls', 'service', 'log'];
@@ -1710,6 +1746,7 @@ function showPage(p) {
   try { if (location.hash !== '#' + p) history.replaceState(null, '', '#' + p); } catch (e) {}
   if (p === 'log') logEl.scrollTop = logEl.scrollHeight;
   if (p === 'capture') renderCapture();
+  else if (CAM.on) camStop();
 }
 function initNav() {
   document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => showPage(b.dataset.page)));
@@ -2028,7 +2065,7 @@ function drawCapPlan() {
   c.font = '11px Segoe UI, system-ui'; c.strokeStyle = '#223044'; c.lineWidth = 1; c.fillStyle = '#8394aa';
   for (const v of [0, Math.round(ymax / 2), Math.round(ymax)]) { c.beginPath(); c.moveTo(g.L, y(v)); c.lineTo(g.L + g.pw, y(v)); c.stroke(); c.textAlign = 'right'; c.fillText(v + ' W', g.L - 6, y(v) + 4); }
   W.steps.forEach((s, i) => {
-    const x = g.X(g.starts[i]), bw = Math.max(1, cdur(s) / g.tot * g.pw), t = tg[i], col = INT_COL[s.inten] || '#94a3b8';
+    const x = g.X(g.starts[i]), bw = Math.max(1, cdur(s) / g.tot * g.pw), t = tg[i], col = stepColor(s);
     c.fillStyle = col;
     if (t) { c.globalAlpha = 0.3; c.fillRect(x + 1, y(t.lo), bw - 2, y(0) - y(t.lo)); c.globalAlpha = 0.9; c.fillRect(x + 1, y(t.hi), bw - 2, y(t.lo) - y(t.hi)); }
     else { c.globalAlpha = 0.4; c.fillRect(x + 1, y(ymax * 0.25), bw - 2, y(0) - y(ymax * 0.25)); }
@@ -2194,7 +2231,7 @@ function drawOverlay(c, w, h, d, ov) {
     const steps = W.steps.length ? W.steps : null;
     if (steps) {
       const tot = steps.reduce((a, s) => a + cdur(s), 0); let x = px;
-      steps.forEach((s, i) => { const bw = cdur(s) / tot * pw; c.fillStyle = INT_COL[s.inten] || '#94a3b8'; c.globalAlpha = d.prog && i < d.prog.idx ? 0.35 : 0.9; c.fillRect(x, py, Math.max(1, bw - 1 * u), ph); x += bw; });
+      steps.forEach((s, i) => { const bw = cdur(s) / tot * pw; c.fillStyle = stepColor(s); c.globalAlpha = d.prog && i < d.prog.idx ? 0.35 : 0.9; c.fillRect(x, py, Math.max(1, bw - 1 * u), ph); x += bw; });
       c.globalAlpha = 1;
       if (d.prog) { const pos = px + (steps.slice(0, d.prog.idx).reduce((a, s) => a + cdur(s), 0) + clamp(d.prog.frac, 0, 1) * cdur(steps[d.prog.idx])) / tot * pw; c.fillStyle = '#fff'; c.fillRect(pos - 2 * u, py - 5 * u, 4 * u, ph + 10 * u); }
     } else {
@@ -2217,8 +2254,14 @@ function drawPreview(force) {
   const c = cv.getContext('2d');
   const bg = c.createLinearGradient(0, 0, W0, H0); bg.addColorStop(0, '#26303d'); bg.addColorStop(1, '#0f141b');
   c.fillStyle = bg; c.fillRect(0, 0, W0, H0);
-  c.fillStyle = 'rgba(255,255,255,.07)'; c.font = '700 44px Segoe UI, system-ui'; c.textAlign = 'center';
-  c.fillText('📷 camera view', W0 / 2, H0 * (CAP.ov.pos === 'top' ? 0.75 : 0.32));
+  const vid = CAM.on && CAM.video && CAM.video.readyState >= 2 ? CAM.video : null;
+  if (vid) {                                   // cover-fit the camera frame
+    const vw = vid.videoWidth, vh = vid.videoHeight, k = Math.max(W0 / vw, H0 / vh), dw = vw * k, dh = vh * k;
+    c.drawImage(vid, (W0 - dw) / 2, (H0 - dh) / 2, dw, dh);
+  } else {
+    c.fillStyle = 'rgba(255,255,255,.07)'; c.font = '700 44px Segoe UI, system-ui'; c.textAlign = 'center';
+    c.fillText(camSrc() === 'ext' ? '🎥 recorded on your camera' : '📷 camera view', W0 / 2, H0 * (CAP.ov.pos === 'top' ? 0.75 : 0.32));
+  }
   drawOverlay(c, W0, H0, ovData(!W.active), CAP.ov);
 }
 
@@ -2301,6 +2344,164 @@ function initCapture() {
     planChanged();
   });
   window.addEventListener('resize', () => { if ($('page-capture').classList.contains('show')) { drawCapPlan(); drawPreview(true); } });
+}
+
+/* ============================================================
+   Camera source: front / rear / external (USB, e.g. Insta360 webcam mode) / camera records itself.
+   "Test camera" shows the live feed with the overlay and checks what this browser can record.
+   ============================================================ */
+const CAM = { stream: null, video: null, on: false, timer: 0, devices: [] };
+const camSrc = () => CAP.ov.cam || 'front';
+function camConstraints() {
+  const portrait = CAP.ov.aspect === '9:16', src = camSrc();
+  const v = { width: { ideal: portrait ? 720 : 1280 }, height: { ideal: portrait ? 1280 : 720 }, frameRate: { ideal: 30 } };
+  if (src === 'front') v.facingMode = 'user';
+  else if (src === 'rear') v.facingMode = { ideal: 'environment' };
+  else if (src.startsWith('dev:')) v.deviceId = { exact: src.slice(4) };
+  return { video: v, audio: false };
+}
+function camStatus(html) { $('camStatus').innerHTML = html; }
+async function camStart() {
+  if (camSrc() === 'ext') return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    camStatus('<li class="bad"><b>✖</b>This browser has no camera access for web pages.</li>'); return;
+  }
+  camStop();
+  camStatus('<li class="info"><b>ℹ</b>Asking for the camera… allow it if the iPad asks.</li>');
+  try {
+    CAM.stream = await navigator.mediaDevices.getUserMedia(camConstraints());
+    if (!CAM.video) { CAM.video = document.createElement('video'); CAM.video.muted = true; CAM.video.playsInline = true; CAM.video.setAttribute('playsinline', ''); }
+    CAM.video.srcObject = CAM.stream;
+    await CAM.video.play();
+    CAM.on = true; $('camTest').textContent = 'Stop camera';
+    CAM.timer = setInterval(() => drawPreview(true), 66);     // ~15 fps preview (battery)
+    camReport();
+    camFind(true);                                            // labels are only visible after permission
+  } catch (e) {
+    const n = e && e.name;
+    const why = n === 'NotAllowedError' ? 'Camera permission was denied. On iPad: Settings → Bluefy (or Safari) → Camera → Allow, then try again.'
+      : n === 'NotFoundError' ? 'No camera found for that choice.'
+      : n === 'OverconstrainedError' ? 'That camera is not available any more — pick another one.'
+      : n === 'NotReadableError' ? 'The camera is busy in another app — close it and try again.'
+      : (e && e.message || String(e));
+    camStatus('<li class="bad"><b>✖</b>' + escH(why) + '</li>');
+    log('Camera failed: ' + n + ' ' + (e && e.message), 'err');
+  }
+}
+function camStop() {
+  clearInterval(CAM.timer); CAM.timer = 0;
+  if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop());
+  CAM.stream = null; CAM.on = false;
+  if ($('camTest')) $('camTest').textContent = 'Test camera';
+  drawPreview(true);
+}
+function camReport() {
+  const out = [], add = (ok, t) => out.push('<li class="' + (ok ? 'ok' : 'bad') + '"><b>' + (ok ? '✔' : '✖') + '</b>' + t + '</li>');
+  const tr = CAM.stream && CAM.stream.getVideoTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {};
+  add(true, 'Camera works: ' + escH(tr ? tr.label || 'camera' : '') + (st.width ? ' · ' + st.width + '×' + st.height + (st.frameRate ? ' @ ' + Math.round(st.frameRate) + ' fps' : '') : '') + (st.facingMode ? ' · ' + st.facingMode : ''));
+  const MR = typeof MediaRecorder !== 'undefined';
+  const types = MR ? ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].filter(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } }) : [];
+  add(MR && types.length, MR ? 'Video recording supported' + (types.length ? ': ' + types[0] : ' — but no usable format') : 'Video recording (MediaRecorder) not supported in this browser');
+  add(typeof HTMLCanvasElement !== 'undefined' && typeof HTMLCanvasElement.prototype.captureStream === 'function', 'Overlay can be recorded into the video (canvas capture)');
+  add(true, 'Photos with overlay: supported');
+  out.push('<li class="info"><b>ℹ</b>Close and reopen this page later to check whether the browser remembers the permission (no prompt the second time = good).</li>');
+  camStatus(out.join(''));
+  log('Camera check: ' + (tr ? tr.label : '') + ' ' + JSON.stringify(st) + ' recorder=' + (types[0] || 'none'), 'dim');
+}
+async function camFind(quiet) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  try {
+    const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    CAM.devices = list; renderCamSelect();
+    if (!quiet) {
+      const named = list.filter(d => d.label).length;
+      camStatus('<li class="info"><b>ℹ</b>Found ' + list.length + ' camera' + (list.length === 1 ? '' : 's') + (named < list.length ? ' — press <b>Test camera</b> once so their names show' : '') + '. A USB camera (e.g. Insta360 in webcam mode) appears here if this browser supports it.</li>');
+    }
+  } catch (e) { log('enumerateDevices failed: ' + e.message, 'err'); }
+}
+function renderCamSelect() {
+  const cur = camSrc(), sel = $('camSrc');
+  const devs = CAM.devices.map((d, i) => '<option value="dev:' + escH(d.deviceId) + '">' + escH(d.label || ('Camera ' + (i + 1))) + '</option>').join('');
+  sel.innerHTML = '<option value="front">Front camera (faces you when the iPad is on the bars)</option>' +
+    '<option value="rear">Rear camera (iPad on a separate stand pointing at you)</option>' +
+    (devs ? '<optgroup label="External / USB cameras">' + devs + '</optgroup>' : '') +
+    '<option value="ext">Insta360 / GoPro / other camera recording on its own</option>';
+  if (![...sel.options].some(o => o.value === cur)) { if (cur.startsWith('dev:')) sel.insertAdjacentHTML('beforeend', '<option value="' + escH(cur) + '">' + escH(CAP.ov.camLabel || 'Saved external camera') + '</option>'); }
+  sel.value = cur;
+  const ext = cur === 'ext';
+  $('camTest').disabled = ext; $('camExtNote').style.display = ext ? 'block' : 'none';
+}
+function initCamera() {
+  renderCamSelect();
+  $('camSrc').onchange = e => {
+    CAP.ov.cam = e.target.value;
+    const o = e.target.selectedOptions[0]; CAP.ov.camLabel = o ? o.textContent : '';
+    saveCap(); renderCamSelect();
+    if (CAM.on) camStart();                       // switch the live preview to the new camera
+    if (camSrc() === 'ext') { camStop(); camStatus(''); }
+  };
+  $('camTest').onclick = () => { if (CAM.on) camStop(); else camStart(); };
+  $('camFind').onclick = () => camFind(false);
+}
+
+
+/* ============================================================
+   Power zones (user-editable, saved on the device) -> colours for the workout graph, capture timeline, overlay
+   ============================================================ */
+const ZKEY = KEY + '.zones';
+const ZDEF = () => ({ mode: 'pct', list: [
+  { name: 'Recovery', lo: 0, color: '#9ca3af' }, { name: 'Endurance', lo: 56, color: '#3b82f6' }, { name: 'Tempo', lo: 76, color: '#22c55e' },
+  { name: 'Threshold', lo: 91, color: '#eab308' }, { name: 'VO2max', lo: 106, color: '#f97316' }, { name: 'Anaerobic', lo: 121, color: '#ef4444' },
+  { name: 'Neuromuscular', lo: 151, color: '#a855f7' }] });
+let Z = ZDEF(), ZVER = 0;
+try { const z = JSON.parse(localStorage.getItem(ZKEY) || 'null'); if (z && Array.isArray(z.list) && z.list.length) Z = { mode: z.mode === 'w' ? 'w' : 'pct', list: z.list }; } catch (e) {}
+function saveZones() { Z.list.sort((a, b) => a.lo - b.lo); try { localStorage.setItem(ZKEY, JSON.stringify(Z)); } catch (e) {} ZVER++; zonesChanged(); }
+const zLoW = z => Z.mode === 'pct' ? z.lo * S.ftp / 100 : z.lo;            // lower bound in watts
+function zoneOf(w) { if (w == null) return null; let k = -1; Z.list.forEach((z, i) => { if (w >= zLoW(z) - 1e-9) k = i; }); return k < 0 ? null : Object.assign({ n: k + 1 }, Z.list[k]); }
+function stepZone(s) { const t = stepTarget(s); return t ? zoneOf(t.mid) : null; }
+const stepColor = s => { const z = stepZone(s); return z ? z.color : (INT_COL[s.inten] || '#94a3b8'); };
+const inkOn = hex => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#0a0e14'; const v = parseInt(m[1], 16), r = v >> 16, g = v >> 8 & 255, b = v & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#0a0e14' : '#ffffff'; };
+function zonesChanged() {
+  const wp = $('wkProfile'); if (wp) wp.__key = null;
+  renderZones(); renderZoneLegend();
+  if (pageOn('capture')) { drawCapPlan(); drawPreview(true); }
+}
+function renderZoneLegend() {
+  const el = $('zLegend'); if (!el) return;
+  const used = new Set(W.steps.map(st => { const z = stepZone(st); return z ? z.n : null; }).filter(Boolean));
+  el.innerHTML = Z.list.map((z, i) => '<span class="' + (used.size && !used.has(i + 1) ? 'dim' : '') + '"><b style="background:' + z.color + '"></b>Z' + (i + 1) + ' ' + escH(z.name) + '</span>').join('');
+}
+function renderZones() {
+  const t = $('zTable'); if (!t) return;
+  $('zFtp').textContent = S.ftp;
+  document.querySelectorAll('#zMode button').forEach(b => b.classList.toggle('on', b.dataset.m === Z.mode));
+  const unit = Z.mode === 'pct' ? '%' : 'W';
+  t.innerHTML = '<tr><th></th><th>Zone</th><th>Name</th><th>From</th><th>To</th><th>Watts @ FTP ' + S.ftp + '</th><th></th></tr>' + Z.list.map((z, i) => {
+    const nx = Z.list[i + 1], to = nx ? (nx.lo - 1) + ' ' + unit : 'and up';
+    const w0 = Math.round(zLoW(z)), w1 = nx ? Math.round(zLoW(nx)) - 1 : null;
+    return '<tr data-i="' + i + '"><td><input type="color" data-f="color" value="' + z.color + '"></td><td><b>Z' + (i + 1) + '</b></td>' +
+      '<td><input type="text" data-f="name" value="' + escH(z.name) + '" maxlength="20"></td>' +
+      '<td><input type="number" data-f="lo" value="' + z.lo + '" min="0" max="2000" step="1"' + (i === 0 ? ' disabled' : '') + '> ' + unit + '</td>' +
+      '<td>' + to + '</td><td class="hint">' + w0 + (w1 != null ? '–' + w1 : '+') + ' W</td>' +
+      '<td>' + (Z.list.length > 2 ? '<button data-zdel="1" class="cpdel">✕</button>' : '') + '</td></tr>';
+  }).join('');
+}
+function initZones() {
+  $('zTable').addEventListener('change', e => {
+    const tr = e.target.closest('tr[data-i]'), f = e.target.dataset.f; if (!tr || !f) return;
+    const z = Z.list[+tr.dataset.i];
+    if (f === 'lo') z.lo = Math.max(0, Math.round(+e.target.value || 0)); else if (f === 'name') z.name = e.target.value.trim() || ('Zone ' + (+tr.dataset.i + 1)); else z.color = e.target.value;
+    Z.list[0].lo = 0; saveZones();
+  });
+  $('zTable').addEventListener('click', e => { const b = e.target.closest('[data-zdel]'); if (!b) return; Z.list.splice(+b.closest('tr').dataset.i, 1); Z.list[0].lo = 0; saveZones(); });
+  $('zAdd').onclick = () => { const last = Z.list[Z.list.length - 1]; Z.list.push({ name: 'Zone ' + (Z.list.length + 1), lo: last.lo + (Z.mode === 'pct' ? 20 : 50), color: '#ec4899' }); saveZones(); };
+  $('zReset').onclick = () => { Z = ZDEF(); saveZones(); };
+  $('zMode').addEventListener('click', e => {
+    const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === Z.mode) return;
+    Z.list.forEach(z => { z.lo = b.dataset.m === 'w' ? Math.round(z.lo * S.ftp / 100) : Math.round(z.lo / S.ftp * 100); });
+    Z.mode = b.dataset.m; saveZones();
+  });
+  renderZones(); renderZoneLegend();
 }
 
 /* ---------- Chart ---------- */

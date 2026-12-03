@@ -60,6 +60,12 @@ The **Capture** tab is where you plan photos/videos for a workout before you rid
 - Plans are saved per workout (by name); *Use these rules for new workouts* makes them the default.
 - **Right now** the camera is not connected: during a ride each point shows the countdown and "Snap!" / "REC" on screen, beeps, and is logged with the stats at that moment, so you can check the timing on a real ride. Recording plugs in after the iPad/Bluefy camera test.
 
+## Power zones
+Controls → **Power zones**: 7 standard zones by default (% of FTP: Recovery <56, Endurance 56–75, Tempo 76–90, Threshold 91–105, VO2max 106–120, Anaerobic 121–150, Neuromuscular 151+). Rename them, change the boundaries and colours, add/remove zones, or switch to absolute watts. They colour the workout graph (with a legend), the step chip ("Z5 VO2max"), the capture timeline and the overlay's mini profile, using each step's target midpoint. Saved on the device (survive refreshes); changing FTP on the Workout page moves %-based zones with it.
+
+## Camera source
+Capture → **Camera**: front camera, rear camera, any external/USB camera the browser can see (*Find external cameras*), or "Insta360 / GoPro / other camera recording on its own". **Test camera** shows the live feed with your overlay and checks whether this browser can record video and burn the overlay in. Insta360 can't be controlled from a web page: either use its USB webcam mode (if the iPad browser accepts it) or let it record the whole ride while AeroRide runs the capture plan; adding the overlay to its footage after the ride is planned, not built.
+
 ## Suito prep (once)
 1. Update firmware with Elite's **Upgrado** app.
 2. Spindown-calibrate in **myETraining**.
