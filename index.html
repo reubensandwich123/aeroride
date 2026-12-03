@@ -227,6 +227,13 @@ canvas#cpPreview{width:100%;display:block;border-radius:12px;border:1px solid va
 #capToast.show{display:block}#capToast.rec{border-color:var(--bad);color:#fecaca}#capToast.soon{border-color:var(--warn)}#capToast.shot{border-color:var(--ok)}
 @media (max-width:900px){.ovgrid{grid-template-columns:1fr}}
 
+/* ---------- ride media ---------- */
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:4px}
+.mitem2{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.mitem2 img,.mitem2 video{width:100%;border-radius:8px;background:#000;aspect-ratio:16/9;object-fit:contain}
+.mmeta2{display:flex;flex-direction:column;font-size:13px}.mmeta2 span{color:var(--dim);font-size:12px}
+.mitem2 .row{gap:8px}.mitem2 button{min-height:0!important;padding:6px 12px;font-size:13px}
+
 /* ---------- lock screen ---------- */
 #lockOv{position:fixed;inset:0;z-index:200;display:none;touch-action:none;-webkit-user-select:none;user-select:none;
   box-shadow:inset 0 0 0 4px rgba(106,168,255,.55);background:rgba(10,14,20,.04)}
@@ -396,7 +403,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 <section id="page-capture" class="page">
   <div class="card">
     <div class="chead">Capture plan <span id="cpWk" style="font-weight:500;letter-spacing:0;text-transform:none"></span></div>
-    <p class="svcp">Set this up <b>before the ride</b>. Once you press <b>Start workout</b> it is all automatic: a 3-2-1 countdown appears on screen, then AeroRide captures at each point. <b>The camera isn't connected yet</b> — for now each point shows on screen and is logged, so you can check the timing on a real ride.</p>
+    <p class="svcp">Set this up <b>before the ride</b>. Once you press <b>Start workout</b> it is all automatic: a 3-2-1 countdown appears on screen, then AeroRide captures at each point. The camera switches on when you tap Start workout (allow it once if the iPad asks) and stays on for the ride; photos and videos are kept in <b>Photos &amp; videos</b> above, ready to save after the ride.</p>
     <div class="chips" id="cpPresets"></div>
     <div id="cpRules"></div>
     <div class="row" style="margin-top:10px"><button id="cpAddRule">+ Add rule</button><button id="cpSaveDef">Use these rules for new workouts</button></div>
@@ -410,7 +417,14 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     <details style="margin-top:6px"><summary>All capture points</summary><table id="cpList" class="cplist"></table></details>
   </div>
   <div class="card">
-    <div class="chead">Camera</div>
+    <div class="chead">Photos &amp; videos <span id="mediaSum" style="font-weight:500;letter-spacing:0;text-transform:none"></span><span class="sp"></span>
+      <button id="mediaSaveAll" class="primary" style="min-height:0;padding:6px 14px;font-size:13px">Save all to device</button>
+      <button id="mediaClear" style="min-height:0;padding:6px 14px;font-size:13px">Clear</button></div>
+    <div id="mediaGrid" class="mgrid"></div>
+    <div class="hint" style="margin-top:6px">Kept inside AeroRide on this device until you clear them (a refresh doesn't lose them). <b>Save</b> opens the iPad share sheet — choose <b>Save N items</b> to put them in Photos, or <b>Save to Files</b>.</div>
+  </div>
+  <div class="card">
+    <div class="chead">Camera <span class="sp"></span><button id="mediaSnap" style="min-height:0;padding:6px 14px;font-size:13px">📸 Snap now</button></div>
     <div class="row" style="align-items:center">
       <select id="camSrc" style="flex:1;min-width:260px"></select>
       <button id="camTest" class="primary">Test camera</button>
@@ -1144,6 +1158,7 @@ function setTimerRunning(run) {
   $('btnTimer').textContent = run ? 'Pause' : 'Resume';
 }
 function finishRide() {
+  if (CAPRUN.armed) { CAPRUN.armed = false; capFinish(); }
   setTimerRunning(false);
   if (W.active && W.stepT >= 1) endStep();
   W.active = false;
@@ -1240,6 +1255,7 @@ function tick() {
   hist.tr.push(PM.connected ? cmpAvg(cmp.tr, 3000) : null);
   while (hist.t.length && now - hist.t[0] > 121000) { hist.t.shift(); hist.p.shift(); hist.r.shift(); hist.v.shift(); hist.tr.shift(); }
 
+  if (CAPRUN.armed && !W.active) { CAPRUN.armed = false; capFinish(); }
   render(now, noPower);
 }
 
@@ -1325,6 +1341,7 @@ function initUI() {
   initZones();
   initCapture();
   initCamera();
+  initMedia();
   initLock();
   initNav();
   syncControls();
@@ -1746,7 +1763,7 @@ function showPage(p) {
   try { if (location.hash !== '#' + p) history.replaceState(null, '', '#' + p); } catch (e) {}
   if (p === 'log') logEl.scrollTop = logEl.scrollHeight;
   if (p === 'capture') renderCapture();
-  else if (CAM.on) camStop();
+  else if (CAM.on && !W.active && !RECV.busy) camStop();
 }
 function initNav() {
   document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => showPage(b.dataset.page)));
@@ -2233,7 +2250,7 @@ function drawOverlay(c, w, h, d, ov) {
       const tot = steps.reduce((a, s) => a + cdur(s), 0); let x = px;
       steps.forEach((s, i) => { const bw = cdur(s) / tot * pw; c.fillStyle = stepColor(s); c.globalAlpha = d.prog && i < d.prog.idx ? 0.35 : 0.9; c.fillRect(x, py, Math.max(1, bw - 1 * u), ph); x += bw; });
       c.globalAlpha = 1;
-      if (d.prog) { const pos = px + (steps.slice(0, d.prog.idx).reduce((a, s) => a + cdur(s), 0) + clamp(d.prog.frac, 0, 1) * cdur(steps[d.prog.idx])) / tot * pw; c.fillStyle = '#fff'; c.fillRect(pos - 2 * u, py - 5 * u, 4 * u, ph + 10 * u); }
+      if (d.prog && steps[d.prog.idx]) { const pos = px + (steps.slice(0, d.prog.idx).reduce((a, s) => a + cdur(s), 0) + clamp(d.prog.frac, 0, 1) * cdur(steps[d.prog.idx])) / tot * pw; c.fillStyle = '#fff'; c.fillRect(pos - 2 * u, py - 5 * u, 4 * u, ph + 10 * u); }
     } else {
       const segs = [['#60a5fa', .2], ['#f87171', .1], ['#34d399', .08], ['#f87171', .1], ['#34d399', .08], ['#f87171', .1], ['#34d399', .08], ['#f87171', .1], ['#60a5fa', .16]];
       let x = px; segs.forEach(([col, f], i) => { c.fillStyle = col; c.globalAlpha = i < 5 ? 0.35 : 0.9; c.fillRect(x, py, f * pw - 1 * u, ph); x += f * pw; });
@@ -2268,6 +2285,8 @@ function drawPreview(force) {
 /* ---------- runtime: fully automatic once the workout starts ---------- */
 const CAPRUN = { fired: new Set(), evs: [], recUntil: 0, hideAt: 0 };
 function capStart() { CAPRUN.fired = new Set(); CAPRUN.evs = buildCaptures(); CAPRUN.recUntil = 0; rec.captures = [];
+  CAPRUN.armed = CAPRUN.evs.length > 0;
+  if (CAPRUN.armed && camSrc() !== 'ext' && !CAM.on) camStart();   // runs inside the Start-workout tap, so the iPad can ask for permission now, not mid-ride
   if (CAPRUN.evs.length) log('Capture plan armed: ' + CAPRUN.evs.length + ' capture points', 'dim'); }
 function showCapToast(t, cls, ms) { const el = $('capToast'); el.textContent = t; el.className = 'show ' + (cls || ''); CAPRUN.hideAt = ms ? performance.now() + ms : 0; }
 function hideCapToast() { $('capToast').className = ''; }
@@ -2291,11 +2310,13 @@ function capTick(now) {
 function fireCapture(e) {
   const s = W.steps[e.step];
   (rec.captures = rec.captures || []).push({ ts: Date.now(), step: e.step, name: s.name, setI: s.setI, setN: s.setN, kind: e.kind, vlen: e.vlen, data: ovData(false) });
-  log('Capture point: ' + KIND_TXT[e.kind] + (e.kind !== 'photo' ? ' ' + e.vlen + ' s' : '') + ' at ' + fmtMS(e.off) + ' into "' + s.name + '" — camera not connected yet', 'rx');
+  log('Capture point: ' + KIND_TXT[e.kind] + (e.kind !== 'photo' ? ' ' + e.vlen + ' s' : '') + ' at ' + fmtMS(e.off) + ' into "' + s.name + '"', 'rx');
   beep(1320, 70);
   if (e.kind !== 'photo') CAPRUN.recUntil = performance.now() + e.vlen * 1000;
   if (e.kind === 'photo') showCapToast('📸 Snap!', 'shot', 1200);
-  // CAMERA HOOK: when the camera module exists, call camera.photo(overlay) / camera.video(e.vlen, overlay) here.
+  const meta = { step: e.step, name: s.name, setI: s.setI, setN: s.setN };
+  if (e.kind === 'photo' || e.kind === 'both') takePhoto(meta);
+  if (e.kind === 'video' || e.kind === 'both') recordVideo(meta, e.vlen);
 }
 
 /* ---------- page render + init ---------- */
@@ -2374,7 +2395,7 @@ async function camStart() {
     CAM.video.srcObject = CAM.stream;
     await CAM.video.play();
     CAM.on = true; $('camTest').textContent = 'Stop camera';
-    CAM.timer = setInterval(() => drawPreview(true), 66);     // ~15 fps preview (battery)
+    CAM.timer = setInterval(() => { if (pageOn('capture')) drawPreview(true); }, 66);     // ~15 fps preview, only while visible (battery)
     camReport();
     camFind(true);                                            // labels are only visible after permission
   } catch (e) {
@@ -2502,6 +2523,154 @@ function initZones() {
     Z.mode = b.dataset.m; saveZones();
   });
   renderZones(); renderZoneLegend();
+}
+
+/* ============================================================
+   Ride media: record photos/videos with the overlay burned in, keep them on the device
+   (IndexedDB, survives a refresh), and save them with one tap after the ride.
+   ============================================================ */
+const MEDIA = { items: [] };          // {id, kind, name, ts, label, blob, url}
+const RECV = { busy: false };
+const IDB = {
+  db: null,
+  open() {
+    if (this.db) return Promise.resolve(this.db);
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('aeroride-media', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('m', { keyPath: 'id' });
+      r.onsuccess = () => { this.db = r.result; res(this.db); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  async run(mode, fn) {
+    const db = await this.open();
+    return new Promise((res, rej) => { const tx = db.transaction('m', mode), st = tx.objectStore('m'), q = fn(st); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); });
+  },
+  put(it) { return this.run('readwrite', st => st.put({ id: it.id, kind: it.kind, name: it.name, ts: it.ts, label: it.label, blob: it.blob })).catch(e => log('Could not keep media on device: ' + e.message, 'warn')); },
+  del(id) { return this.run('readwrite', st => st.delete(id)).catch(() => {}); },
+  clear() { return this.run('readwrite', st => st.clear()).catch(() => {}); },
+  all() { return this.run('readonly', st => st.getAll()).catch(() => []); }
+};
+const camReady = () => CAM.on && CAM.video && CAM.video.readyState >= 2 && CAM.video.videoWidth > 0;
+function compCanvas() {
+  const portrait = CAP.ov.aspect === '9:16', w = portrait ? 720 : 1280, h = portrait ? 1280 : 720;
+  if (!CAM.comp) CAM.comp = document.createElement('canvas');
+  if (CAM.comp.width !== w || CAM.comp.height !== h) { CAM.comp.width = w; CAM.comp.height = h; }
+  return CAM.comp;
+}
+function drawComp(cv, data) {
+  const c = cv.getContext('2d'), v = CAM.video, W0 = cv.width, H0 = cv.height;
+  c.fillStyle = '#000'; c.fillRect(0, 0, W0, H0);
+  if (camReady()) { const k = Math.max(W0 / v.videoWidth, H0 / v.videoHeight), dw = v.videoWidth * k, dh = v.videoHeight * k; c.drawImage(v, (W0 - dw) / 2, (H0 - dh) / 2, dw, dh); }
+  drawOverlay(c, W0, H0, data, CAP.ov);
+}
+function pickMime() {
+  if (typeof MediaRecorder === 'undefined') return null;
+  for (const t of ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']) { try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (e) {} }
+  return '';
+}
+function mediaName(meta, ext) {
+  const d = new Date(), p = x => String(x).padStart(2, '0');
+  const lap = meta ? '_L' + (meta.step + 1) + '_' + String(meta.name || '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) : '';
+  return 'AeroRide_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + lap + '.' + ext;
+}
+function addMedia(kind, blob, meta, ext) {
+  const it = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), kind, blob, ts: Date.now(), name: mediaName(meta, ext),
+               label: meta ? meta.name + (meta.setN ? ' · set ' + meta.setI + '/' + meta.setN : '') : 'Manual' };
+  MEDIA.items.push(it); IDB.put(it);
+  log((kind === 'photo' ? '📸 Photo' : '🎥 Video') + ' saved in AeroRide: ' + it.name + ' (' + Math.round(blob.size / 1024) + ' KB)', 'rx');
+  renderMedia();
+}
+async function takePhoto(meta) {
+  if (!camReady()) { capNoCam(); return; }
+  const cv = compCanvas(); drawComp(cv, ovData(false));
+  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9));
+  if (blob) addMedia('photo', blob, meta, 'jpg'); else log('Photo failed (canvas)', 'err');
+}
+async function recordVideo(meta, secs) {
+  if (!camReady()) { capNoCam(); return; }
+  if (RECV.busy) { log('Video skipped — another video is still recording', 'warn'); return; }
+  const mime = pickMime();
+  if (mime === null) { log('This browser cannot record video (no MediaRecorder) — took a photo instead', 'warn'); return takePhoto(meta); }
+  RECV.busy = true;
+  const cv = compCanvas(), canBurn = typeof cv.captureStream === 'function';
+  let timer = 0, stream;
+  try {
+    if (canBurn) { drawComp(cv, ovData(false)); timer = setInterval(() => drawComp(cv, ovData(false)), 1000 / 30); stream = cv.captureStream(30); }
+    else { stream = CAM.stream; log('Overlay cannot be burned into video in this browser — recording the plain camera', 'warn'); }
+    const mr = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 4000000 } : { videoBitsPerSecond: 4000000 });
+    const chunks = [];
+    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    const stopped = new Promise(r => { mr.onstop = r; });
+    mr.start(1000);
+    await sleep(secs * 1000);
+    if (mr.state !== 'inactive') mr.stop();
+    await stopped;
+    const type = (mr.mimeType || mime || 'video/mp4').split(';')[0];
+    if (chunks.length) addMedia('video', new Blob(chunks, { type }), meta, type.includes('mp4') ? 'mp4' : 'webm');
+    else log('Video recorded no data', 'err');
+  } catch (e) { log('Video failed: ' + (e && e.message || e), 'err'); }
+  finally { clearInterval(timer); if (canBurn && stream) stream.getTracks().forEach(t => t.stop()); RECV.busy = false; }
+}
+let noCamWarned = 0;
+function capNoCam() {
+  log('Capture skipped — camera is not on' + (camSrc() === 'ext' ? ' (source: camera records on its own)' : ''), 'warn');
+  if (camSrc() !== 'ext' && performance.now() - noCamWarned > 30000) { noCamWarned = performance.now(); showCapToast('📷 Camera off — capture skipped', 'rec', 2500); }
+}
+/* end of ride: let the last video finish, switch the camera off, offer one-tap save */
+async function capFinish() {
+  while (RECV.busy) await sleep(250);
+  try { if (CAM.on && !pageOn('capture')) camStop(); } catch (e) { log('Camera stop: ' + e.message, 'warn'); }
+  const n = MEDIA.items.length;
+  if (n) showBanner('📸 ' + n + ' photo' + (n === 1 ? '' : 's') + '/video' + (n === 1 ? '' : 's') + ' from your ride are kept in AeroRide.', '', 'Save to device', saveAllMedia);
+}
+async function shareOrDownload(items) {
+  const files = items.map(it => new File([it.blob], it.name, { type: it.blob.type || (it.kind === 'photo' ? 'image/jpeg' : 'video/mp4') }));
+  try {
+    if (navigator.canShare && navigator.share && navigator.canShare({ files })) {
+      await navigator.share({ files, title: 'AeroRide ride media' });   // iPad share sheet: "Save N items" puts them in Photos
+      log('Shared ' + files.length + ' file(s)'); return true;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return false; log('Share failed (' + (e && e.message) + ') — downloading instead', 'warn'); }
+  for (const f of files) {                                            // fallback: download each file
+    const url = URL.createObjectURL(f), a = document.createElement('a'); a.href = url; a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 20000);
+    await sleep(600);
+  }
+  log('Downloaded ' + files.length + ' file(s)'); return true;
+}
+async function saveAllMedia() { if (!MEDIA.items.length) return; hideBanner(); const ok = await shareOrDownload(MEDIA.items); if (ok) showBanner('Saved. When you have checked they are in Photos/Files, you can clear them from AeroRide (Capture → Photos & videos).', ''); }
+async function loadMedia() {
+  const rows = await IDB.all();
+  if (Array.isArray(rows) && rows.length) { MEDIA.items = rows.sort((a, b) => a.ts - b.ts); log(rows.length + ' photo(s)/video(s) from earlier are still kept on this device', 'dim'); }
+  renderMedia();
+}
+function renderMedia() {
+  const g = $('mediaGrid'); if (!g) return;
+  const n = MEDIA.items.length, mb = MEDIA.items.reduce((a, it) => a + it.blob.size, 0) / 1048576;
+  $('mediaSum').textContent = n ? n + ' item' + (n === 1 ? '' : 's') + ' · ' + mb.toFixed(1) + ' MB kept on this device' : 'Nothing yet — photos and videos from your rides appear here.';
+  $('mediaSaveAll').disabled = !n; $('mediaClear').disabled = !n;
+  const key = MEDIA.items.map(it => it.id).join(',');
+  if (g.__key === key) return; g.__key = key;
+  g.innerHTML = MEDIA.items.slice().reverse().map(it => {
+    if (!it.url) it.url = URL.createObjectURL(it.blob);
+    const d = new Date(it.ts);
+    return '<div class="mitem2" data-id="' + it.id + '">' + (it.kind === 'photo' ? '<img src="' + it.url + '" alt="">' : '<video src="' + it.url + '" controls playsinline preload="metadata"></video>') +
+      '<div class="mmeta2"><b>' + (it.kind === 'photo' ? '📸' : '🎥') + ' ' + escH(it.label) + '</b><span>' + d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · ' + Math.round(it.blob.size / 1024) + ' KB</span></div>' +
+      '<div class="row"><button data-msave="1">Save</button><button data-mdel="1" class="cpdel" style="margin-left:0">Delete</button></div></div>';
+  }).join('');
+}
+function initMedia() {
+  $('mediaSaveAll').onclick = saveAllMedia;
+  $('mediaClear').onclick = async () => { if (!confirm('Delete all ' + MEDIA.items.length + ' photos/videos from AeroRide? (Copies you already saved to Photos/Files are not affected.)')) return; MEDIA.items.forEach(it => it.url && URL.revokeObjectURL(it.url)); MEDIA.items = []; await IDB.clear(); renderMedia(); };
+  $('mediaGrid').addEventListener('click', async e => {
+    const card = e.target.closest('[data-id]'); if (!card) return;
+    const it = MEDIA.items.find(x => x.id === card.dataset.id); if (!it) return;
+    if (e.target.dataset.msave) shareOrDownload([it]);
+    if (e.target.dataset.mdel) { if (it.url) URL.revokeObjectURL(it.url); MEDIA.items = MEDIA.items.filter(x => x !== it); await IDB.del(it.id); renderMedia(); }
+  });
+  $('mediaSnap').onclick = async () => { if (!camReady()) { showBanner('Turn the camera on first (Test camera, or start a workout with a capture plan).', 'warn'); return; } await takePhoto(null); };
+  loadMedia();
 }
 
 /* ---------- Chart ---------- */
