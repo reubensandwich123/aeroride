@@ -33,7 +33,7 @@ input[type=number]{width:96px}
 .num{font-variant-numeric:tabular-nums}
 
 /* ---------- header ---------- */
-#hdr{position:sticky;top:0;z-index:20;background:rgba(10,14,20,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 18px 0}
+#hdr{position:sticky;top:0;z-index:20;background:#0a0e14;border-bottom:1px solid var(--line);padding:10px 18px 0}
 .hrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px}
 .brand{font-size:22px;font-weight:800;letter-spacing:.3px}
 .brand span{color:var(--res)}
@@ -94,7 +94,7 @@ main{padding:16px 18px 40px;max-width:1500px;margin:0 auto}
 .count{font-size:clamp(64px,9vw,128px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .countsub{color:var(--dim);font-size:14px;margin:4px 0 12px}
 .pbar{height:12px;border-radius:999px;background:var(--card2);overflow:hidden;border:1px solid var(--line)}
-.pbar>div{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#3b82f6,#22d3ee);transition:width .25s linear}
+.pbar>div{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#3b82f6,#22d3ee)}
 .skipbtn{margin-top:12px;width:100%;min-height:48px;font-size:16px;background:#1e293b;border-color:#3b4b63}
 .skipbtn:hover:not(:disabled){background:#26364d}
 .lagtag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:1px 7px;border-radius:6px;background:#334155;color:#cbd5e1;margin-left:6px;vertical-align:1px}
@@ -115,7 +115,7 @@ main{padding:16px 18px 40px;max-width:1500px;margin:0 auto}
 #wkGauge>div{position:absolute;top:0;bottom:0}
 #gBand{background:rgba(52,211,153,.22);border-left:3px solid var(--ok);border-right:3px solid var(--ok)}
 #gMid{width:3px;margin-left:-1px;background:#fff;opacity:.9}
-#gNeedle{width:12px;margin-left:-6px;border-radius:6px;background:var(--ok);transition:left .35s ease,background .25s;box-shadow:0 0 12px rgba(0,0,0,.7);top:6px!important;bottom:6px!important}
+#gNeedle{width:12px;margin-left:-6px;border-radius:6px;background:var(--ok);border:2px solid #0a0e14;box-sizing:border-box;top:6px!important;bottom:6px!important}
 #gNow{width:4px;margin-left:-2px;border-radius:2px;background:var(--pow);opacity:.95;top:22px!important;bottom:22px!important}
 #wkGauge .gl{position:absolute;bottom:3px;font-size:11px;color:var(--dim)}
 .gleg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--dim)}
@@ -1134,27 +1134,33 @@ function tick() {
 /* ============================================================
    UI
    ============================================================ */
+/* Battery: each DOM write makes the iPad repaint that area, so only write when the shown value changes. */
+function setT(e, v) { v = v == null ? '' : String(v); if (e.textContent !== v) e.textContent = v; }
+function setS(e, p, v) { v = v == null ? '' : String(v); const c = e.__s || (e.__s = {}); if (c[p] === v) return; c[p] = v; e.style[p] = v; }
+const pageOn = p => { const e = $('page-' + p); return !!e && e.classList.contains('show'); };
 const fmtTime = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return [h, m, s % 60].map(x => String(x).padStart(2, '0')).join(':'); };
 
 function render(now, noPower) {
   const ap = avgPower3s();
-  $('vPow').textContent = ap == null ? '--' : Math.round(ap);
+  setT($('vPow'), ap == null ? '--' : Math.round(ap));
   $('tPow').classList.toggle('stale', noPower);
   $('noPow').classList.toggle('show', noPower && (BLE.ready || BLE.dev && BLE.dev.gatt.connected));
-  $('vCad').textContent = R.cadence == null ? '--' : Math.round(R.cadence);
-  $('vSpd').textContent = (R.v * 3.6).toFixed(1);
-  $('sSpd').textContent = S.wind ? 'wind ' + (S.wind > 0 ? 'head ' : 'tail ') + Math.abs(S.wind) + ' km/h' : ' ';
-  $('vHR').textContent = (R.hr != null && now - R.lastHrT < 5000) ? R.hr : '--';
-  $('vRes').textContent = ctl.cur.toFixed(1);
-  $('sRes').textContent = `base ${S.base.toFixed(0)} + aero ${ctl.aeroPct.toFixed(1)} · ${ctl.wheelOk ? 'wheel ' + ctl.aeroKmh.toFixed(0) + ' km/h' : 'no wheel speed'}`;
-  { const w3 = wkPower3s(now); $('mPow').textContent = w3 == null ? '--' : Math.round(w3); $('mPowS').textContent = crankFresh(now) ? 'crank power meter' : (PM.connected ? 'PM silent → trainer' : 'trainer (no PM)'); } $('mCad').textContent = $('vCad').textContent;
-  { const t = hrBattText(); $('sHR').textContent = t || ' '; $('mHRs').textContent = t || ' ';
+  setT($('vCad'), R.cadence == null ? '--' : Math.round(R.cadence));
+  setT($('vSpd'), (R.v * 3.6).toFixed(1));
+  setT($('sSpd'), S.wind ? 'wind ' + (S.wind > 0 ? 'head ' : 'tail ') + Math.abs(S.wind) + ' km/h' : ' ');
+  setT($('vHR'), (R.hr != null && now - R.lastHrT < 5000) ? R.hr : '--');
+  setT($('vRes'), ctl.cur.toFixed(1));
+  setT($('sRes'), `base ${S.base.toFixed(0)} + aero ${ctl.aeroPct.toFixed(1)} · ${ctl.wheelOk ? 'wheel ' + ctl.aeroKmh.toFixed(0) + ' km/h' : 'no wheel speed'}`);
+  { const w3 = wkPower3s(now); setT($('mPow'), w3 == null ? '--' : Math.round(w3)); setT($('mPowS'), crankFresh(now) ? 'crank power meter' : (PM.connected ? 'PM silent → trainer' : 'trainer (no PM)')); } setT($('mCad'), $('vCad').textContent);
+  { const t = hrBattText(); setT($('sHR'), t || ' '); setT($('mHRs'), t || ' ');
     const low = HR.connected && DEV.hr.battery != null && DEV.hr.battery < 20; $('sHR').style.color = $('mHRs').style.color = low ? 'var(--warn)' : ''; }
-  $('mHR').textContent = $('vHR').textContent; $('mRes').textContent = $('vRes').textContent; $('mResS').textContent = $('sRes').textContent;
-  renderCompare(); renderWorkout(now); renderService();
-  $('timer').textContent = fmtTime(R.timer.elapsed);
-  $('recInfo').textContent = rec.records.length ? (R.timer.running ? '● recording ' : 'paused · ') + rec.records.length + ' s' : '';
-  $('sentInfo').textContent = 'last sent: ' + (ctl.lastSentDesc || '--') + (BLE.ready ? ` · enc ${BLE.enc}` : '');
+  setT($('mHR'), $('vHR').textContent); setT($('mRes'), $('vRes').textContent); setT($('mResS'), $('sRes').textContent);
+  if (pageOn('power')) renderCompare();
+  if (pageOn('workout')) renderWorkout(now);
+  renderService();
+  setT($('timer'), fmtTime(R.timer.elapsed));
+  setT($('recInfo'), rec.records.length ? (R.timer.running ? '● recording ' : 'paused · ') + rec.records.length + ' s' : '');
+  setT($('sentInfo'), 'last sent: ' + (ctl.lastSentDesc || '--') + (BLE.ready ? ` · enc ${BLE.enc}` : ''));
   drawChart(now);
 }
 
@@ -1197,31 +1203,31 @@ function syncControls() {
 function renderCompare() {
   if (act.t >= 1) {
     const a = act.pm / act.t, b = act.tr / act.t, d = b - a, pct = a > 0 ? d / a * 100 : 0;
-    $('actPM').textContent = Math.round(a); $('actTR').textContent = Math.round(b);
-    $('actPMs').textContent = (act.pm / 1000).toFixed(0) + ' kJ'; $('actTRs').textContent = (act.tr / 1000).toFixed(0) + ' kJ';
-    $('actD').textContent = (d >= 0 ? '+' : '') + d.toFixed(1) + ' W'; $('actDs').textContent = (pct >= 0 ? '+' : '') + pct.toFixed(1) + ' % · over ' + fmtTime(act.t);
+    setT($('actPM'), Math.round(a)); setT($('actTR'), Math.round(b));
+    setT($('actPMs'), (act.pm / 1000).toFixed(0) + ' kJ'); setT($('actTRs'), (act.tr / 1000).toFixed(0) + ' kJ');
+    setT($('actD'), (d >= 0 ? '+' : '') + d.toFixed(1) + ' W'); setT($('actDs'), (pct >= 0 ? '+' : '') + pct.toFixed(1) + ' % · over ' + fmtTime(act.t));
     const ok = Math.abs(d) <= Math.max(3, 0.02 * a);
-    $('actV').textContent = ok ? '✔ Over the activity the trainer matches the crank power meter' : (d > 0 ? '▲ Trainer reads higher than the crank power meter on average' : '▼ Trainer reads lower than the crank power meter on average');
-    $('actV').style.color = ok ? 'var(--ok)' : 'var(--warn)';
+    setT($('actV'), ok ? '✔ Over the activity the trainer matches the crank power meter' : (d > 0 ? '▲ Trainer reads higher than the crank power meter on average' : '▼ Trainer reads lower than the crank power meter on average'));
+    setS($('actV'), 'color', ok ? 'var(--ok)' : 'var(--warn)');
   } else {
     ['actPM', 'actTR', 'actD'].forEach(id => $(id).textContent = '--'); ['actPMs', 'actTRs', 'actDs'].forEach(id => $(id).textContent = '');
-    $('actV').textContent = 'Start the ride timer with both the trainer and the power meter connected.'; $('actV').style.color = 'var(--dim)';
+    setT($('actV'), 'Start the ride timer with both the trainer and the power meter connected.'); setS($('actV'), 'color', 'var(--dim)');
   }
   const pm5 = cmpAvg(cmp.pm, 5000), tr5 = cmpAvg(cmp.tr, 5000), pm30 = cmpAvg(cmp.pm, 30000), tr30 = cmpAvg(cmp.tr, 30000);
-  $('cmpPM').textContent = pm5 == null ? '--' : Math.round(pm5);
-  $('cmpTR').textContent = tr5 == null ? '--' : Math.round(tr5);
+  setT($('cmpPM'), pm5 == null ? '--' : Math.round(pm5));
+  setT($('cmpTR'), tr5 == null ? '--' : Math.round(tr5));
   const v = $('cmpV'), dEl = $('cmpD'), note = $('cmpNote');
-  v.style.color = 'var(--dim)'; dEl.textContent = '--';
-  if (!PM.connected) { v.textContent = 'Connect a power meter to compare.'; note.textContent = ''; return; }
-  if (pm5 == null) { v.textContent = 'No power meter data (pedal / wake the crank).'; return; }
-  if (tr5 == null) { v.textContent = 'No trainer power received — connect the trainer.'; return; }
+  if (!PM.connected || pm5 == null || tr5 == null) { setS(v, 'color', 'var(--dim)'); setT(dEl, '--'); }
+  if (!PM.connected) { setT(v, 'Connect a power meter to compare.'); setT(note, ''); return; }
+  if (pm5 == null) { setT(v, 'No power meter data (pedal / wake the crank).'); return; }
+  if (tr5 == null) { setT(v, 'No trainer power received — connect the trainer.'); return; }
   const diff = tr5 - pm5, tol = Math.max(5, 0.03 * pm5);
-  dEl.textContent = (diff >= 0 ? '+' : '') + diff.toFixed(0) + ' W' + (pm5 >= 20 ? ' (' + (diff / pm5 * 100).toFixed(1) + '%)' : '');
-  if (pm5 < 20 && tr5 < 20) { v.textContent = 'Both near 0 — pedal to compare.'; }
-  else if (Math.abs(diff) <= tol) { v.textContent = '✔ MATCH — trainer is reporting the crank power'; v.style.color = 'var(--ok)'; }
-  else { v.textContent = '✖ DIFFERENT — trainer shows its own power'; v.style.color = 'var(--bad)'; }
+  setT(dEl, (diff >= 0 ? '+' : '') + diff.toFixed(0) + ' W' + (pm5 >= 20 ? ' (' + (diff / pm5 * 100).toFixed(1) + '%)' : ''));
+  if (pm5 < 20 && tr5 < 20) { setT(v, 'Both near 0 — pedal to compare.'); setS(v, 'color', 'var(--dim)'); }
+  else if (Math.abs(diff) <= tol) { setT(v, '✔ MATCH — trainer is reporting the crank power'); setS(v, 'color', 'var(--ok)'); }
+  else { setT(v, '✖ DIFFERENT — trainer shows its own power'); setS(v, 'color', 'var(--bad)'); }
   const d30 = (pm30 != null && tr30 != null) ? (tr30 - pm30) : null;
-  note.textContent = 'Compared on 5 s averages (match = within max(5 W, 3 %)).' + (d30 != null ? ` 30 s averages: PM ${pm30.toFixed(0)} W, trainer ${tr30.toFixed(0)} W (${d30 >= 0 ? '+' : ''}${d30.toFixed(1)} W).` : '') + ' Compare at steady pedalling; sprints and the trainer\'s own smoothing cause short differences.';
+  setT(note, 'Compared on 5 s averages (match = within max(5 W, 3 %)).' + (d30 != null ? ` 30 s averages: PM ${pm30.toFixed(0)} W, trainer ${tr30.toFixed(0)} W (${d30 >= 0 ? '+' : ''}${d30.toFixed(1)} W).` : '') + ' Compare at steady pedalling; sprints and the trainer\'s own smoothing cause short differences.');
 }
 
 function adjustBase(d) {
@@ -1487,93 +1493,94 @@ async function loadWorkoutFile(file) {
 const INT_COL = { 'Warm-up': '#60a5fa', 'Cool-down': '#60a5fa', 'Active': '#fbbf24', 'Interval': '#f87171', 'Rest': '#34d399', 'Recovery': '#34d399', 'Other': '#94a3b8' };
 let dotsKey = '';
 function renderWorkout(now) {
-  { const cf = crankFresh(performance.now()); $('wkSrc').textContent = cf ? 'crank PM' : 'trainer'; $('wkSrc').style.background = cf ? '#14532d' : '#7c2d12'; $('wkSrc').title = cf ? 'Lap power from the crank power meter' : 'Power meter not sending — using trainer power'; }
+  { const cf = crankFresh(performance.now()); setT($('wkSrc'), cf ? 'crank PM' : 'trainer'); setS($('wkSrc'), 'background', cf ? '#14532d' : '#7c2d12'); $('wkSrc').title = cf ? 'Lap power from the crank power meter' : 'Power meter not sending — using trainer power'; }
   const has = W.steps.length > 0;
   const tot = W.steps.reduce((a, s) => a + (s.durS || 0), 0);
-  $('wkName').textContent = has ? W.name : 'No workout';
-  $('wkInfo').textContent = has ? W.steps.length + ' steps · ' + fmtMS(tot) + ' timed' + (W.done ? ' · complete' : '') : 'Load a .FIT workout file';
+  setT($('wkName'), has ? W.name : 'No workout');
+  setT($('wkInfo'), has ? W.steps.length + ' steps · ' + fmtMS(tot) + ' timed' + (W.done ? ' · complete' : '') : 'Load a .FIT workout file');
   $('wkStart').disabled = !has || W.active;
-  $('wkStart').textContent = W.active ? 'Workout running' : (W.done || W.laps.length) ? 'Restart workout' : 'Start workout';
+  setT($('wkStart'), W.active ? 'Workout running' : (W.done || W.laps.length) ? 'Restart workout' : 'Start workout');
   $('wkNext').disabled = !W.active; $('wkStop').disabled = !W.active; $('wkSkip').disabled = !W.active;
   if (W.active && W.steps[W.idx]) {
     const nx = W.steps[W.idx + 1];
-    $('wkSkip').textContent = (W.steps[W.idx].type === 'open' ? 'Next lap' : 'Skip to next lap') + (nx ? ': ' + nx.name : ' (finish workout)') + '  ⏭';
+    setT($('wkSkip'), (W.steps[W.idx].type === 'open' ? 'Next lap' : 'Skip to next lap') + (nx ? ': ' + nx.name : ' (finish workout)') + '  ⏭');
   }
-  $('wkEmpty').style.display = has ? 'none' : 'block';
-  $('wkProfileCard').style.display = has ? 'block' : 'none';
+  setS($('wkEmpty'), 'display', has ? 'none' : 'block');
+  setS($('wkProfileCard'), 'display', has ? 'block' : 'none');
   $('wkLive').classList.toggle('show', W.active || W.done);
 
   const s = W.active ? W.steps[W.idx] : null;
   const chip = $('wkChip');
   if (W.done) {
-    $('wkStepV').textContent = 'Workout complete'; $('wkStepS').textContent = W.laps.length + ' laps recorded — press Finish & Save .FIT';
-    $('wkTimeV').textContent = '✔'; $('wkTimeS').textContent = ''; $('wkStepBar').style.width = '100%'; chip.style.display = 'none';
-    $('wkSetV').textContent = '—'; $('wkSetS').textContent = ''; $('wkDots').innerHTML = ''; dotsKey = '';
+    setT($('wkStepV'), 'Workout complete'); setT($('wkStepS'), W.laps.length + ' laps recorded — press Finish & Save .FIT');
+    setT($('wkTimeV'), '✔'); setT($('wkTimeS'), ''); setS($('wkStepBar'), 'width', '100%'); setS(chip, 'display', 'none');
+    setT($('wkSetV'), '—'); setT($('wkSetS'), ''); $('wkDots').innerHTML = ''; dotsKey = '';
   }
   if (s) {
     const N = W.steps.length;
-    $('wkStepV').textContent = s.name;
-    chip.style.display = s.name === s.inten ? 'none' : 'inline-block'; chip.textContent = s.inten; chip.style.background = INT_COL[s.inten] || '#94a3b8';
-    $('wkStepS').textContent = 'Step ' + (W.idx + 1) + ' of ' + N + (W.steps[W.idx + 1] ? '  ·  next: ' + W.steps[W.idx + 1].name : '  ·  last step');
+    setT($('wkStepV'), s.name);
+    setS(chip, 'display', s.name === s.inten ? 'none' : 'inline-block'); setT(chip, s.inten); setS(chip, 'background', INT_COL[s.inten] || '#94a3b8');
+    setT($('wkStepS'), 'Step ' + (W.idx + 1) + ' of ' + N + (W.steps[W.idx + 1] ? '  ·  next: ' + W.steps[W.idx + 1].name : '  ·  last step'));
     let frac = 0;
-    if (s.type === 'time') { $('wkTimeV').textContent = fmtMS(s.durS - W.stepT); $('wkTimeS').textContent = 'remaining of ' + fmtMS(s.durS); frac = W.stepT / s.durS; }
-    else if (s.type === 'distance') { $('wkTimeV').textContent = Math.max(0, s.durM - W.stepD).toFixed(0) + ' m'; $('wkTimeS').textContent = 'virtual distance remaining'; frac = W.stepD / s.durM; }
-    else { $('wkTimeV').textContent = fmtMS(W.stepT); $('wkTimeS').textContent = 'open step — press Next lap when done'; }
-    $('wkStepBar').style.width = (clamp(frac, 0, 1) * 100) + '%';
+    if (s.type === 'time') { setT($('wkTimeV'), fmtMS(s.durS - W.stepT)); setT($('wkTimeS'), 'remaining of ' + fmtMS(s.durS)); frac = W.stepT / s.durS; }
+    else if (s.type === 'distance') { setT($('wkTimeV'), Math.max(0, s.durM - W.stepD).toFixed(0) + ' m'); setT($('wkTimeS'), 'virtual distance remaining'); frac = W.stepD / s.durM; }
+    else { setT($('wkTimeV'), fmtMS(W.stepT)); setT($('wkTimeS'), 'open step — press Next lap when done'); }
+    setS($('wkStepBar'), 'width', (clamp(frac, 0, 1) * 100).toFixed(1) + '%');
 
     if (s.setN) {
-      $('wkSetV').textContent = s.setI + ' / ' + s.setN;
-      const togo = s.setN - s.setI; $('wkSetS').textContent = 'SET' + (togo ? ' · ' + togo + ' to go' : ' · final set');
+      setT($('wkSetV'), s.setI + ' / ' + s.setN);
+      const togo = s.setN - s.setI; setT($('wkSetS'), 'SET' + (togo ? ' · ' + togo + ' to go' : ' · final set'));
       const key = s.setI + '/' + s.setN;
       if (key !== dotsKey) { dotsKey = key; let h = ''; for (let i = 1; i <= s.setN; i++) h += '<i class="' + (i < s.setI ? 'done' : i === s.setI ? 'cur' : '') + '"></i>'; $('wkDots').innerHTML = h; }
-    } else { $('wkSetV').textContent = '—'; $('wkSetS').textContent = 'not in a set'; if (dotsKey) { dotsKey = ''; $('wkDots').innerHTML = ''; } }
+    } else { setT($('wkSetV'), '—'); setT($('wkSetS'), 'not in a set'); if (dotsKey) { dotsKey = ''; $('wkDots').innerHTML = ''; } }
 
     // hero: lap average vs target
     const t = stepTarget(s), avg = W.pT > 0 ? W.psum / W.pT : null, cur = wkPower3s(now);
     const av = $('wkAvgV'), G_ = $('wkGauge'), dl = $('wkAvgS');
-    av.textContent = avg == null ? '--' : Math.round(avg);
-    av.style.color = ''; dl.style.color = '';
+    setT(av, avg == null ? '--' : Math.round(avg));
+    let heroCol = '';
     if (t) {
-      $('wkHeroTgt').innerHTML = 'Target ' + t.mid + ' W<em>range ' + t.lo + '–' + t.hi + '</em>';
+      setHTML('wkHeroTgt', 'Target ' + t.mid + ' W<em>range ' + t.lo + '–' + t.hi + '</em>');
       const span = Math.max(t.mid * 0.3, 40), base0 = t.mid - span;
-      const sc = w => (clamp((w - base0) / (2 * span), 0, 1) * 100) + '%';
-      G_.style.display = 'block';
-      $('gBand').style.left = sc(t.lo); $('gBand').style.width = (clamp((t.hi - t.lo) / (2 * span), 0, 1) * 100) + '%';
-      $('gMid').style.left = sc(t.mid);
-      $('gLo').textContent = Math.round(base0) + ' W'; $('gHi').textContent = Math.round(t.mid + span) + ' W';
+      const sc = w => (clamp((w - base0) / (2 * span), 0, 1) * 100).toFixed(1) + '%';
+      setS(G_, 'display', 'block');
+      setS($('gBand'), 'left', sc(t.lo)); setS($('gBand'), 'width', (clamp((t.hi - t.lo) / (2 * span), 0, 1) * 100) + '%');
+      setS($('gMid'), 'left', sc(t.mid));
+      setT($('gLo'), Math.round(base0) + ' W'); setT($('gHi'), Math.round(t.mid + span) + ' W');
       const nd = $('gNeedle'), nw = $('gNow');
-      nw.style.display = cur == null ? 'none' : 'block'; if (cur != null) nw.style.left = sc(cur);
-      if (avg == null) { nd.style.display = 'none'; dl.textContent = 'Waiting for power…'; }
+      setS(nw, 'display', cur == null ? 'none' : 'block'); if (cur != null) setS(nw, 'left', sc(cur));
+      if (avg == null) { setS(nd, 'display', 'none'); setT(dl, 'Waiting for power…'); }
       else {
-        nd.style.display = 'block'; nd.style.left = sc(avg);
+        setS(nd, 'display', 'block'); setS(nd, 'left', sc(avg));
         const col = avg > t.hi ? 'var(--bad)' : avg < t.lo ? 'var(--warn)' : 'var(--ok)';
-        nd.style.background = col; av.style.color = col; dl.style.color = col;
+        setS(nd, 'background', col); heroCol = col;
         const d = avg - t.mid, pct = d / t.mid * 100;
-        dl.textContent = (d >= 0 ? '+' : '') + Math.round(d) + ' W  (' + (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%)  ' +
-          (avg > t.hi ? '▲ above range — ease off' : avg < t.lo ? '▼ below range — push harder' : '✔ on target');
+        setT(dl, (d >= 0 ? '+' : '') + Math.round(d) + ' W  (' + (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%)  ' +
+          (avg > t.hi ? '▲ above range — ease off' : avg < t.lo ? '▼ below range — push harder' : '✔ on target'));
       }
     } else {
-      $('wkHeroTgt').textContent = 'No power target'; G_.style.display = 'none';
-      dl.textContent = avg == null ? '' : 'max ' + Math.round(W.maxP) + ' W this lap';
+      setHTML('wkHeroTgt', 'No power target'); setS(G_, 'display', 'none');
+      setT(dl, avg == null ? '' : 'max ' + Math.round(W.maxP) + ' W this lap');
     }
+    setS(av, 'color', heroCol); setS(dl, 'color', heroCol);
 
     let left = s.type === 'time' ? Math.max(0, s.durS - W.stepT) : 0, open = s.type !== 'time';
     for (let i = W.idx + 1; i < N; i++) { if (W.steps[i].type === 'time') left += W.steps[i].durS; else open = true; }
-    $('wkLeftV').textContent = (open ? '≥' : '') + fmtMS(left);
-    $('wkLeftS').textContent = (N - W.idx - 1) + ' steps after this';
-  } else if (!W.done) { $('wkLeftV').textContent = has ? fmtMS(tot) : '--'; $('wkLeftS').textContent = has ? W.steps.length + ' steps' : ''; }
+    setT($('wkLeftV'), (open ? '≥' : '') + fmtMS(left));
+    setT($('wkLeftS'), (N - W.idx - 1) + ' steps after this');
+  } else if (!W.done) { setT($('wkLeftV'), has ? fmtMS(tot) : '--'); setT($('wkLeftS'), has ? W.steps.length + ' steps' : ''); }
 
   { const cn = performance.now();
-    $('wkCadV').textContent = (W.active && W.cT > 0) ? Math.round(W.csum / W.cT) : '--';
-    $('wkCadNow').textContent = (R.cadence != null && cn - R.lastCadT < 3000) ? Math.round(R.cadence) : '--';
-    $('wkCadLast').textContent = (W.lastLap && W.lastLap.avgC != null) ? Math.round(W.lastLap.avgC) : '--'; }
+    setT($('wkCadV'), (W.active && W.cT > 0) ? Math.round(W.csum / W.cT) : '--');
+    setT($('wkCadNow'), (R.cadence != null && cn - R.lastCadT < 3000) ? Math.round(R.cadence) : '--');
+    setT($('wkCadLast'), (W.lastLap && W.lastLap.avgC != null) ? Math.round(W.lastLap.avgC) : '--'); }
   const ll = W.lastLap;
-  $('wkLastV').textContent = (ll && ll.avgP != null) ? Math.round(ll.avgP) : '--';
+  setT($('wkLastV'), (ll && ll.avgP != null) ? Math.round(ll.avgP) : '--');
   if (ll && ll.tgt && ll.avgP != null) {
     const d = Math.round(ll.avgP - ll.tgt.mid);
-    $('wkLastS').textContent = (d >= 0 ? '+' : '') + d + ' W vs ' + ll.tgt.mid + ' · ' + ll.name;
-    $('wkLastV').style.color = ll.avgP > ll.tgt.hi ? 'var(--bad)' : ll.avgP < ll.tgt.lo ? 'var(--warn)' : 'var(--ok)';
-  } else { $('wkLastS').textContent = ll ? 'Lap ' + ll.n + ' · ' + ll.name + ' · ' + fmtMS(ll.durS) : 'no lap finished yet'; $('wkLastV').style.color = ''; }
+    setT($('wkLastS'), (d >= 0 ? '+' : '') + d + ' W vs ' + ll.tgt.mid + ' · ' + ll.name);
+    setS($('wkLastV'), 'color', ll.avgP > ll.tgt.hi ? 'var(--bad)' : ll.avgP < ll.tgt.lo ? 'var(--warn)' : 'var(--ok)');
+  } else { setT($('wkLastS'), ll ? 'Lap ' + ll.n + ' · ' + ll.name + ' · ' + fmtMS(ll.durS) : 'no lap finished yet'); setS($('wkLastV'), 'color', ''); }
 
   if (W.shownLaps !== W.laps.length) {
     W.shownLaps = W.laps.length;
@@ -1586,7 +1593,7 @@ function renderWorkout(now) {
              (d == null ? '' : (d >= 0 ? '+' : '') + d + ' W') + '</td><td style="color:' + col + '">' + res + '</td></tr>';
     }).reverse().join('');
     $('wkLaps').innerHTML = W.laps.length ? '<tr><th>#</th><th>Step</th><th>Duration</th><th>Avg power</th><th>Cadence</th><th>Target</th><th>Δ</th><th></th></tr>' + rows : '';
-    $('wkLapsEmpty').style.display = W.laps.length ? 'none' : 'block';
+    setS($('wkLapsEmpty'), 'display', W.laps.length ? 'none' : 'block');
   }
   if (has) drawProfile();
 }
@@ -1595,11 +1602,18 @@ function drawProfile() {
   const cv = $('wkProfile'), dpr = window.devicePixelRatio || 1;
   const w = cv.clientWidth, h = cv.clientHeight;
   if (!w || !h) return;
-  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
   const steps = W.steps, L = 46, Rr = 8, T = 8, B = 20, pw = w - L - Rr, ph = h - T - B;
   const dur = s => s.durS || (s.durM ? s.durM / 8 : 60);
   const total = steps.reduce((a, s) => a + dur(s), 0);
+  // Battery: skip the redraw unless something visible changed (the position marker moves ~1 px every few seconds).
+  const cs = W.active ? steps[W.idx] : null;
+  const cf = !cs ? 0 : cs.type === 'time' ? W.stepT / cs.durS : cs.type === 'distance' ? W.stepD / cs.durM : 0;
+  const ll = W.laps[W.laps.length - 1];
+  const key = [w, h, dpr, steps.length, W.name, S.ftp, W.active, W.done, W.idx, W.laps.length, ll ? ll.avgP : '', cs ? Math.round(clamp(cf, 0, 1) * dur(cs) / total * pw) : ''].join('|');
+  if (cv.__key === key && cv.__steps === steps) return;
+  cv.__key = key; cv.__steps = steps;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
   const tg = steps.map(stepTarget);
   const ymax = Math.max(150, ...tg.map(t => t ? t.hi * 1.12 : 0));
   const y = v => T + ph - clamp(v / ymax, 0, 1) * ph;
@@ -1632,7 +1646,7 @@ function drawProfile() {
   });
   if (curX != null) { c.fillStyle = '#fff'; c.fillRect(curX - 1, T, 2, ph); c.beginPath(); c.moveTo(curX - 6, T); c.lineTo(curX + 6, T); c.lineTo(curX, T + 8); c.fill(); }
   c.fillStyle = '#8394aa'; c.textAlign = 'left'; c.fillText('0:00', L, h - 4); c.textAlign = 'right'; c.fillText(fmtMS(total), L + pw, h - 4);
-  $('wkProfSub').textContent = '· bars show each step\'s target range, line = your lap average';
+  setT($('wkProfSub'), '· bars show each step\'s target range, line = your lap average');
 }
 
 const PAGES = ['workout', 'live', 'controls', 'power', 'service', 'log'];

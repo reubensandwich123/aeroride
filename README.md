@@ -21,6 +21,8 @@ The app has five pages (tabs under the header). The header (connect buttons, rid
 ## iPad
 The layout adapts to iPad in both orientations (compact header, step + lap-average side by side, 44 px touch targets, no zoom on input focus). While the ride timer runs, the screen is kept awake via the Wake Lock API when the browser supports it.
 
+**Battery:** the screen is the main drain, so keep brightness low indoors (or charge while riding). The app itself saves power by only redrawing what changed: numbers update only when their value changes, only the page you're looking at is refreshed, the workout profile redraws only when its marker moves a pixel, and there are no blur effects or constantly running animations.
+
 **Bluetooth on iPad:** Safari and Chrome on iPad cannot use Bluetooth from web pages (Apple restriction), so the Connect buttons won't work there. Use a browser that supports Web Bluetooth, such as **Bluefy** (App Store). Not tested on a real iPad yet.
 - An iPad can't open a local `index.html` with scripts from the Files app, so host the file at a URL (e.g. GitHub Pages, or `npx serve` on your PC and open `http://<pc-ip>:3000` — note Web Bluetooth needs https or localhost, so a hosted https URL is the reliable route).
 - Finished rides download to Files → Downloads; a **Share / Save to Files** button also appears so you can send the .FIT straight to Strava or Files.
