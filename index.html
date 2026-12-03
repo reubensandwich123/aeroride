@@ -18,7 +18,7 @@
   --r:14px;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+html,body{overscroll-behavior:none;margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
 body{min-height:100vh}
 button,select,input{font:inherit;color:inherit}
 button{background:var(--card2);border:1px solid var(--line2);border-radius:10px;padding:9px 16px;cursor:pointer;font-weight:600;font-size:14px;transition:background .15s,border-color .15s}
@@ -198,6 +198,17 @@ canvas#chart{width:100%;height:100%;display:block}
 #log{background:#070a0f;border:1px solid var(--line);border-radius:10px;height:62vh;overflow:auto;font:12.5px/1.5 Consolas,monospace;padding:10px;white-space:pre-wrap}
 #log .tx{color:#7cc7ff}#log .rx{color:#9be28b}#log .err{color:var(--bad)}#log .warn{color:var(--warn)}#log .dim{color:var(--dim)}
 
+/* ---------- lock screen ---------- */
+#lockOv{position:fixed;inset:0;z-index:200;display:none;touch-action:none;-webkit-user-select:none;user-select:none;
+  box-shadow:inset 0 0 0 4px rgba(106,168,255,.55);background:rgba(10,14,20,.04)}
+#lockOv.show{display:block}
+#unlockBtn{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  display:flex;align-items:center;gap:12px;padding:14px 26px;border-radius:999px;background:rgba(23,33,48,.94);
+  border:1px solid var(--line2);font-size:17px;font-weight:700;color:var(--text);overflow:hidden;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#unlockBtn .fill{position:absolute;inset:0;width:0;background:rgba(106,168,255,.35);transition:none}
+#unlockBtn span{position:relative}
+#btnLock.on{background:#1d4ed8;border-color:#3b82f6;color:#fff}
+
 /* ---------- touch / tablet (iPad) ---------- */
 button,.filebtn span,.chipbtn,#nav button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 .sm{display:none}
@@ -260,6 +271,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     <div class="sp"></div>
     <div id="rideBox">
       <span id="timer">00:00:00</span><span id="recInfo"></span>
+      <button id="btnLock" title="Lock the screen so sweat or accidental taps can't press anything (hold to unlock)">🔒<span class="lg"> Lock</span></button>
       <button id="btnTimer">Start</button>
       <button id="btnTimerReset">Reset</button>
       <button id="btnFinish" class="primary" title="Stop the ride and download a .FIT file (upload to Strava / Garmin Connect)"><span class="lg">Finish &amp; Save .FIT</span><span class="sm">Finish &amp; Save</span></button>
@@ -275,6 +287,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   </nav>
 </header>
 
+<div id="lockOv" aria-label="Screen locked"><div id="unlockBtn"><div class="fill" id="unlockFill"></div><span>🔒 Locked · hold 1.5 s to unlock</span></div></div>
 <div id="banner"><span id="bannerMsg"></span><button id="bannerBtn" style="display:none"></button></div>
 
 <main>
@@ -632,6 +645,7 @@ const BLE = {
   },
 
   async reconnect() {
+    if (this.reconnecting) { log('Already reconnecting automatically…', 'dim'); return; }
     if (!this.dev) return this.connect();
     this.connecting = true; this.deliberate = false; setStatus(); hideBanner();
     try { await this.setup(); }
@@ -646,17 +660,20 @@ const BLE = {
     this.cp = await svc.getCharacteristic(BT('2ad9'));
     this.ibd = await svc.getCharacteristic(BT('2ad2'));
     // 1. indications on Control Point FIRST
-    this.cp.addEventListener('characteristicvaluechanged', e => this.onCp(e));
+    this._hCp = this._hCp || (e => this.onCp(e));
+    this.cp.addEventListener('characteristicvaluechanged', this._hCp);
     await this.cp.startNotifications();
     log('Control Point indications on', 'dim');
     // 2. Indoor Bike Data
-    this.ibd.addEventListener('characteristicvaluechanged', e => this.onIbd(e));
+    this._hIbd = this._hIbd || (e => this.onIbd(e));
+    this.ibd.addEventListener('characteristicvaluechanged', this._hIbd);
     await this.ibd.startNotifications();
     log('Indoor Bike Data notifications on', 'dim');
     // optional: machine status
     try {
       const st = await svc.getCharacteristic(BT('2ada'));
-      st.addEventListener('characteristicvaluechanged', e => { const v = e.target.value, u8 = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); log('← Status ' + hex(u8), 'rx'); onFtmsStatus(u8); });
+      this._hSt = this._hSt || (e => { const v = e.target.value, u8 = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); log('← Status ' + hex(u8), 'rx'); onFtmsStatus(u8); });
+      st.addEventListener('characteristicvaluechanged', this._hSt);
       await st.startNotifications();
     } catch (e) { log('Fitness Machine Status not available', 'dim'); }
     await readFtmsFeatures(svc);
@@ -689,8 +706,10 @@ const BLE = {
   onDisconnected() {
     this.ready = false; this.cp = null; this.ibd = null; setStatus();
     if (this.deliberate) { log('Trainer disconnected', 'dim'); return; }
-    log('Trainer disconnected unexpectedly', 'err');
-    showBanner('Trainer disconnected. Last data is kept on screen.', 'warn', 'Reconnect', () => this.reconnect());
+    log('Trainer dropped — reconnecting automatically…', 'err');
+    showBanner('Trainer disconnected — reconnecting automatically… Last data is kept on screen.', 'warn', 'Retry now', () => this.reconnect());
+    autoReconnect(this, 'Trainer', async () => { await this.setup(); await this.q; }, () => this.ready && this.dev && this.dev.gatt.connected)
+      .then(() => { if (this.ready) hideBanner(); });
   },
 
   async stop() {
@@ -815,6 +834,23 @@ function parseIBD(dv) {
 /* ============================================================
    Bluetooth: Heart rate strap
    ============================================================ */
+/* Auto-reconnect: retry a dropped device (no picker needed) with backoff 1 s -> 10 s until it is back
+   or the rider disconnects on purpose. */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function autoReconnect(obj, label, attach, isUp) {
+  if (obj.reconnecting) return;
+  obj.reconnecting = true; obj.connecting = true; setStatus();
+  let delay = 1000, tries = 0;
+  while (!obj.deliberate && !isUp()) {
+    tries++;
+    try { await attach(); if (isUp()) { log(label + ' reconnected (attempt ' + tries + ')', 'rx'); break; } }
+    catch (e) { log(label + ' reconnect attempt ' + tries + ' failed: ' + (e && e.message || e), 'dim'); }
+    if (obj.deliberate || isUp()) break;
+    await sleep(delay); delay = Math.min(10000, Math.round(delay * 1.6));
+  }
+  obj.reconnecting = false; obj.connecting = false; setStatus();
+}
+
 const HR = {
   dev: null, connected: false, connecting: false,
   async connect() {
@@ -822,27 +858,37 @@ const HR = {
     this.connecting = true; setStatus();
     try {
       const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [BT('180d')] }], optionalServices: [BT('180a'), BT('180f')] });
-      this.dev = dev;
-      dev.addEventListener('gattserverdisconnected', () => { this.connected = false; log('HR strap disconnected', 'warn'); setStatus(); });
-      const server = await dev.gatt.connect();
-      const svc = await server.getPrimaryService(BT('180d'));
-      const ch = await svc.getCharacteristic(BT('2a37'));
-      ch.addEventListener('characteristicvaluechanged', e => {
-        try {
-          const dv = e.target.value, f = dv.getUint8(0);
-          R.hr = (f & 1) ? dv.getUint16(1, true) : dv.getUint8(1); R.lastHrT = performance.now(); notePacket('hr');
-        } catch (err) { log('HR parse error: ' + err.message, 'err'); }
-      });
-      await ch.startNotifications();
-      this.connected = true; log('HR strap connected: ' + (dev.name || dev.id));
-      readDevInfo(server, 'hr');
+      this.dev = dev; this.deliberate = false;
+      dev.addEventListener('gattserverdisconnected', () => this.onDisc());
+      await this.attach();
+      log('HR strap connected: ' + (dev.name || dev.id));
     } catch (e) {
       if (e && e.name === 'NotFoundError') log('HR picker cancelled', 'dim');
       else log('HR connect failed: ' + (e && e.message || e), 'err');
     }
     this.connecting = false; setStatus();
   },
-  disconnect() { try { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) {} this.connected = false; setStatus(); }
+  async attach() {
+    const server = await this.dev.gatt.connect();
+    const ch = await (await server.getPrimaryService(BT('180d'))).getCharacteristic(BT('2a37'));
+    this._h = this._h || (e => {          // same function every time -> never added twice
+      try {
+        const dv = e.target.value, f = dv.getUint8(0);
+        R.hr = (f & 1) ? dv.getUint16(1, true) : dv.getUint8(1); R.lastHrT = performance.now(); notePacket('hr');
+      } catch (err) { log('HR parse error: ' + err.message, 'err'); }
+    });
+    ch.addEventListener('characteristicvaluechanged', this._h);
+    await ch.startNotifications();
+    this.connected = true; setStatus();
+    readDevInfo(server, 'hr');
+  },
+  onDisc() {
+    this.connected = false; setStatus();
+    if (this.deliberate) { log('HR strap disconnected', 'dim'); return; }
+    log('HR strap dropped — reconnecting automatically…', 'warn');
+    autoReconnect(this, 'HR strap', () => this.attach(), () => this.connected);
+  },
+  disconnect() { this.deliberate = true; try { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) {} this.connected = false; setStatus(); }
 };
 
 /* ============================================================
@@ -869,22 +915,33 @@ const PM = {
     this.connecting = true; setStatus();
     try {
       const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [BT('1818')] }], optionalServices: [BT('180a'), BT('180f')] });
-      this.dev = dev;
-      dev.addEventListener('gattserverdisconnected', () => { this.connected = false; log('Power meter disconnected — falling back to trainer power', 'warn'); setStatus(); });
-      const server = await dev.gatt.connect();
-      const svc = await server.getPrimaryService(BT('1818')); this.svc = svc; this.cpc = null;
-      const ch = await svc.getCharacteristic(BT('2a63'));
-      ch.addEventListener('characteristicvaluechanged', e => this.onData(e.target.value));
-      await ch.startNotifications();
-      readDevInfo(server, 'pm');
-      this.connected = true; this.prev = null; log('Power meter connected: ' + (dev.name || dev.id) + ' — its power overrides the trainer\'s');
+      this.dev = dev; this.deliberate = false;
+      dev.addEventListener('gattserverdisconnected', () => this.onDisc());
+      await this.attach();
+      log('Power meter connected: ' + (dev.name || dev.id) + ' — its power overrides the trainer\'s');
     } catch (e) {
       if (e && e.name === 'NotFoundError') log('Power meter picker cancelled', 'dim');
       else log('Power meter connect failed: ' + (e && e.message || e), 'err');
     }
     this.connecting = false; setStatus();
   },
-  disconnect() { try { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) {} this.connected = false; setStatus(); },
+  async attach() {
+    const server = await this.dev.gatt.connect();
+    const svc = await server.getPrimaryService(BT('1818')); this.svc = svc; this.cpc = null;
+    const ch = await svc.getCharacteristic(BT('2a63'));
+    this._h = this._h || (e => this.onData(e.target.value));
+    ch.addEventListener('characteristicvaluechanged', this._h);
+    await ch.startNotifications();
+    readDevInfo(server, 'pm');
+    this.connected = true; this.prev = null; setStatus();
+  },
+  onDisc() {
+    this.connected = false; setStatus();
+    if (this.deliberate) { log('Power meter disconnected', 'dim'); return; }
+    log('Power meter dropped — using trainer power and reconnecting automatically…', 'warn');
+    autoReconnect(this, 'Power meter', () => this.attach(), () => this.connected);
+  },
+  disconnect() { this.deliberate = true; try { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) {} this.connected = false; setStatus(); },
   onData(dv) {
     try {
       const d = parseCPM(dv), now = performance.now(); notePacket('pm');
@@ -1170,12 +1227,12 @@ function setStatus() {
   d('dHR', HR.connected ? 'on' : (HR.connecting ? 'busy' : ''));
   d('dPM', PM.connected ? 'on' : (PM.connecting ? 'busy' : ''));
   const cpt = window.innerWidth < 1200;   // compact header labels on tablets
-  $('btnPM').textContent = PM.connected ? (cpt ? 'Disconnect PM' : 'Disconnect Power Meter') : (cpt ? 'Power meter' : 'Connect Power Meter');
+  $('btnPM').textContent = PM.reconnecting ? (cpt ? 'PM: retrying…' : 'Power meter reconnecting… (tap to stop)') : PM.connected ? (cpt ? 'Disconnect PM' : 'Disconnect Power Meter') : (cpt ? 'Power meter' : 'Connect Power Meter');
   const connected = BLE.dev && BLE.dev.gatt && BLE.dev.gatt.connected;
-  $('btnTrainer').textContent = connected ? (cpt ? 'Disconnect' : 'Stop & Disconnect') : (BLE.connecting ? 'Connecting…' : (cpt ? 'Trainer' : 'Connect Trainer'));
+  $('btnTrainer').textContent = BLE.reconnecting ? (cpt ? 'Retrying…' : 'Trainer reconnecting… (tap to stop)') : connected ? (cpt ? 'Disconnect' : 'Stop & Disconnect') : (BLE.connecting ? 'Connecting…' : (cpt ? 'Trainer' : 'Connect Trainer'));
   $('btnTrainer').className = connected ? 'danger' : 'primary';
-  $('btnTrainer').disabled = BLE.connecting;
-  $('btnHR').textContent = HR.connected ? 'Disconnect HR' : (cpt ? 'Heart rate' : 'Connect HR');
+  $('btnTrainer').disabled = BLE.connecting && !BLE.reconnecting;
+  $('btnHR').textContent = HR.reconnecting ? (cpt ? 'HR: retrying…' : 'HR reconnecting… (tap to stop)') : HR.connected ? 'Disconnect HR' : (cpt ? 'Heart rate' : 'Connect HR');
 }
 
 let bannerAction = null;
@@ -1240,6 +1297,7 @@ function bindNum(id, key, lo, hi) {
 }
 
 function initUI() {
+  initLock();
   initNav();
   syncControls();
 
@@ -1271,10 +1329,11 @@ function initUI() {
     resetRecording();
   };
   $('btnFinish').onclick = finishRide;
-  $('btnPM').onclick = () => { if (PM.connected) PM.disconnect(); else PM.connect(); };
+  $('btnPM').onclick = () => { if (PM.reconnecting) { PM.deliberate = true; log('Power meter: auto-reconnect stopped', 'dim'); return; } if (PM.connected) PM.disconnect(); else PM.connect(); };
   $('btnClearLog').onclick = () => { logEl.textContent = ''; };
 
   $('btnTrainer').onclick = async () => {
+    if (BLE.reconnecting) { BLE.deliberate = true; hideBanner(); log('Trainer: auto-reconnect stopped', 'dim'); return; }
     if (BLE.dev && BLE.dev.gatt.connected) {
       await BLE.stop();
       if (rec.records.length >= 5) showBanner(`Trainer stopped. ${rec.records.length} s of ride recorded and not saved yet.`, 'warn', 'Save .FIT', finishRide);
@@ -1284,7 +1343,7 @@ function initUI() {
     R.v = 0; R.samples = []; R.lastPowerT = 0; ctl.cur = S.base;
     await BLE.connect();
   };
-  $('btnHR').onclick = () => { if (HR.connected) HR.disconnect(); else HR.connect(); };
+  $('btnHR').onclick = () => { if (HR.reconnecting) { HR.deliberate = true; log('HR strap: auto-reconnect stopped', 'dim'); return; } if (HR.connected) HR.disconnect(); else HR.connect(); };
 
   window.addEventListener('keydown', e => {
     const t = e.target, tag = t && t.tagName;
@@ -1842,6 +1901,40 @@ function renderService(force) {
   $('pzMsg').textContent = PZ_TEXT[PZ.state] + (PZ.offset != null ? ' Offset value: ' + PZ.offset : '');
   $('pzMsg').className = 'calmsg ' + (PZ.state === 'success' ? 'ok' : (PZ.state === 'failed' || PZ.state === 'unsupported' || PZ.state === 'timeout') ? 'bad' : '');
   $('pzBtn').disabled = PZ.state === 'running';
+}
+
+
+/* ---------- lock screen: blocks every tap/swipe/key (sweat, accidental touches, pull-to-refresh) ---------- */
+const LOCK = { on: false, hold: null, raf: 0, HOLD_MS: 1500 };
+function setLock(on) {
+  LOCK.on = on;
+  $('lockOv').classList.toggle('show', on);
+  $('btnLock').classList.toggle('on', on);
+  cancelUnlock();
+  log(on ? 'Screen locked' : 'Screen unlocked', 'dim');
+}
+function cancelUnlock() { LOCK.hold = null; cancelAnimationFrame(LOCK.raf); const f = $('unlockFill'); if (f) f.style.width = '0'; }
+function initLock() {
+  const ov = $('lockOv'), btn = $('unlockBtn');
+  const block = e => { if (LOCK.on) { e.preventDefault(); e.stopPropagation(); } };
+  ['touchstart', 'touchmove', 'touchend', 'click', 'dblclick', 'mousedown', 'mouseup', 'wheel', 'contextmenu', 'gesturestart', 'gesturechange']
+    .forEach(t => ov.addEventListener(t, block, { passive: false }));
+  // whole-document guards while locked (covers anything that slips past the overlay)
+  document.addEventListener('touchmove', e => { if (LOCK.on) e.preventDefault(); }, { passive: false });
+  window.addEventListener('keydown', e => { if (LOCK.on) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  // press-and-hold to unlock (a sweat drop is a tap, not a 1.5 s hold on this one button)
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault(); LOCK.hold = performance.now();
+    const step = () => {
+      if (LOCK.hold == null) return;
+      const f = Math.min(1, (performance.now() - LOCK.hold) / LOCK.HOLD_MS);
+      $('unlockFill').style.width = (f * 100) + '%';
+      if (f >= 1) setLock(false); else LOCK.raf = requestAnimationFrame(step);
+    };
+    LOCK.raf = requestAnimationFrame(step);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => btn.addEventListener(t, cancelUnlock));
+  $('btnLock').onclick = () => setLock(true);
 }
 
 /* ---------- Chart ---------- */

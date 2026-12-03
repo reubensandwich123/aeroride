@@ -49,6 +49,10 @@ Why not the original design: the first version raised resistance with *virtual s
 - Average cadence (screen and .FIT) excludes time spent not pedalling (0 rpm).
 - Crank cadence restarts cleanly after pauses longer than 4 s (the power meter's crank clock wraps every 64 s).
 
+## Lock screen & auto-reconnect
+- **🔒 Lock** (header, next to the timer) covers the whole screen so sweat drops and accidental taps can't press anything, scroll, or pull-to-refresh. The dashboard stays visible and keeps updating. To unlock, **press and hold the pill at the bottom for 1.5 s**. Keyboard shortcuts are blocked while locked. Pull-to-refresh/bounce is disabled everywhere, even when unlocked.
+- **Auto-reconnect**: if the HR strap, power meter or trainer drops mid-ride, AeroRide reconnects on its own without the device picker (retries every 1 s, slowing to every 10 s, until it's back). The button shows "retrying…"; tap it to stop trying. The trainer re-requests control and resumes resistance automatically; the ride timer and laps keep going. Disconnecting on purpose never triggers it.
+
 ## Suito prep (once)
 1. Update firmware with Elite's **Upgrado** app.
 2. Spindown-calibrate in **myETraining**.
