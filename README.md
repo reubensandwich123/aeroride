@@ -14,7 +14,6 @@ The app has five pages (tabs under the header). The header (connect buttons, rid
 - **Workout** (opens by default): load a .FIT workout, current step + countdown + set dots, a big **lap average power** with a gauge against the target, the workout profile, quick stats and the lap table.
 - **Live**: big power / cadence / speed / HR / resistance tiles.
 - **Controls**: base resistance, aero strength, headwind, mass, CdA, Crr.
-- **Power check**: crank power meter vs trainer, and which one drives virtual speed.
 - **Service**: health check, device/firmware/battery info, spin-down, zero offset.
 - **Debug log**: every Bluetooth write and response.
 
@@ -69,7 +68,7 @@ The **Capture** tab is where you plan photos/videos for a workout before you rid
 
 ## Using it
 1. **Connect Trainer** → pick the Suito. Debug log should show `0x01` replies to `0x00` (Request Control), `0x07` (Start) and `0x04` (Set Resistance).
-2. Optional: **Connect Power Meter** (any BLE Cycling Power device – pedals, crank, hub). While connected, its power and cadence **override** the trainer's. Falls back to the trainer if it drops out. If your Suito's *power meter link* is on, the **Power check** panel compares the crank power with what the trainer itself broadcasts (MATCH / DIFFERENT, difference in W and %, trainer shown as a dashed orange line on the chart). The **Whole-activity average** card adds up power meter vs trainer over the ride (while the timer runs and both send) and shows both averages, kJ and the difference in W and %. The *Power source for virtual speed* selector picks which of the two drives the virtual speed.
+2. Optional: **Connect Power Meter** (any BLE Cycling Power device – pedals, crank, hub). While connected, its power and cadence **override** the trainer's. Falls back to the trainer if it drops out. (The Service page's health check still compares trainer vs crank power over the last 30 s.)
 3. Optional: **Connect HR** (any BLE heart-rate strap/watch broadcasting HR). Its battery % shows under the heart-rate number on Live and Workout (or "strap doesn't report battery" if it has no Bluetooth battery service).
 4. Press **Start** on the ride timer to begin recording. Pause/Resume works.
 5. **Finish & Save .FIT** stops the ride and downloads `AeroRide_<date>_<time>.fit` (1 Hz records: power, cadence, HR, virtual speed, virtual distance; plus lap/session/activity summary, sport = indoor cycling). Upload it to Strava, Garmin Connect, TrainingPeaks, etc. If you press *Stop & Disconnect* first, a banner offers the save. Closing the tab with an unsaved ride triggers a browser warning.

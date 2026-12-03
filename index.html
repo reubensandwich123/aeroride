@@ -175,8 +175,6 @@ canvas#chart{width:100%;height:100%;display:block}
 .cmpgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .cmpbig{font-size:clamp(48px,7vw,96px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .cmpbig small{font-size:.3em;color:var(--dim);margin-left:6px}
-#cmpV{font-size:22px;font-weight:800;margin-top:14px}
-#cmpNote{color:var(--dim);font-size:13px;margin-top:8px}
 
 /* ---------- service ---------- */
 .hclist{list-style:none;margin:0;padding:0}
@@ -302,7 +300,6 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     <button data-page="capture">Capture</button>
     <button data-page="live">Live</button>
     <button data-page="controls">Controls</button>
-    <button data-page="power">Power check</button>
     <button data-page="service">Service</button>
     <button data-page="log">Debug log</button>
   </nav>
@@ -491,34 +488,6 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   </div>
 </section>
 
-<!-- ===================== POWER CHECK ===================== -->
-<section id="page-power" class="page">
-  <div class="card">
-    <div class="chead">Crank power meter vs trainer</div>
-    <div class="cmpgrid">
-      <div><div class="sl">Power meter</div><div class="cmpbig" style="color:var(--pow)"><span id="cmpPM">--</span><small>W</small></div></div>
-      <div><div class="sl">Trainer</div><div class="cmpbig" style="color:#ff9f5a"><span id="cmpTR">--</span><small>W</small></div></div>
-      <div><div class="sl">Difference</div><div class="cmpbig"><span id="cmpD">--</span></div></div>
-    </div>
-    <div id="cmpV"></div>
-    <div id="cmpNote"></div>
-  </div>
-  <div class="card">
-    <div class="chead">Whole-activity average <span style="font-weight:500;letter-spacing:0;text-transform:none">· counted while the ride timer runs and both are sending</span><span class="sp"></span><button id="actReset" style="padding:4px 12px;font-size:12px;min-height:0">Reset</button></div>
-    <div class="cmpgrid">
-      <div><div class="sl">Power meter avg</div><div class="cmpbig" style="color:var(--pow)"><span id="actPM">--</span><small>W</small></div><div class="ss" id="actPMs"></div></div>
-      <div><div class="sl">Trainer avg</div><div class="cmpbig" style="color:#ff9f5a"><span id="actTR">--</span><small>W</small></div><div class="ss" id="actTRs"></div></div>
-      <div><div class="sl">Difference</div><div class="cmpbig"><span id="actD">--</span></div><div class="ss" id="actDs"></div></div>
-    </div>
-    <div id="actV" style="font-size:20px;font-weight:800;margin-top:12px"></div>
-  </div>
-  <div class="card">
-    <div class="chead">Power source for virtual speed</div>
-    <select id="selSrc"><option value="pm">Power meter</option><option value="trainer">Trainer power</option></select>
-    <div class="hint" style="margin-top:8px">Both are always recorded for this comparison. This only chooses which one drives the virtual speed shown on Live and saved to your ride file. Resistance follows wheel speed, and workouts always use the crank power meter when it's connected.</div>
-  </div>
-</section>
-
 <!-- ===================== SERVICE ===================== -->
 <section id="page-service" class="page">
   <div class="card">
@@ -584,7 +553,7 @@ function loadSettings() {
   if (s.aStart === undefined) o.aero = DEFAULTS.aero;   // old v^2 settings (aero 30) are far too strong for the new linear model
   delete o.aeroSrc; delete o.resp;   // removed settings (virtual-speed aero, response speed)
   o.base = clamp(o.base, 0, 100); o.aero = clamp(o.aero, 0, 40); o.aStart = clamp(o.aStart, 0, 45); o.aMax = clamp(o.aMax, 0, 50);
-  if (o.src !== 'trainer') o.src = 'pm';
+  o.src = 'pm';   // power meter drives resistance whenever it is sending (trainer power as fallback)
   o.ftp = clamp(o.ftp, 50, 600);
   o.mass = clamp(o.mass, 30, 200); o.cda = clamp(o.cda, 0.1, 0.8); o.crr = clamp(o.crr, 0.001, 0.02);
   return o;
@@ -1267,7 +1236,6 @@ function render(now, noPower) {
     const low = HR.connected && DEV.hr.battery != null && DEV.hr.battery < 20; $('sHR').style.color = $('mHRs').style.color = low ? 'var(--warn)' : ''; }
   setT($('mHR'), $('vHR').textContent); setT($('mRes'), $('vRes').textContent); setT($('mResS'), $('sRes').textContent);
   if (pageOn('capture') && W.active) drawPreview();
-  if (pageOn('power')) renderCompare();
   if (pageOn('workout')) renderWorkout(now);
   renderService();
   setT($('timer'), fmtTime(R.timer.elapsed));
@@ -1309,37 +1277,7 @@ function syncControls() {
   $('aStart').value = S.aStart; $('vAStart').textContent = S.aStart + ' km/h';
   $('aMax').value = S.aMax; $('vAMax').textContent = '+' + S.aMax + '%';
   document.querySelectorAll('.chipbtn').forEach(b => b.classList.toggle('on', Math.abs(S[b.dataset.set] - +b.dataset.v) < 1e-6));
-  $('selSrc').value = S.src; $('ftp').value = S.ftp;
-}
-
-function renderCompare() {
-  if (act.t >= 1) {
-    const a = act.pm / act.t, b = act.tr / act.t, d = b - a, pct = a > 0 ? d / a * 100 : 0;
-    setT($('actPM'), Math.round(a)); setT($('actTR'), Math.round(b));
-    setT($('actPMs'), (act.pm / 1000).toFixed(0) + ' kJ'); setT($('actTRs'), (act.tr / 1000).toFixed(0) + ' kJ');
-    setT($('actD'), (d >= 0 ? '+' : '') + d.toFixed(1) + ' W'); setT($('actDs'), (pct >= 0 ? '+' : '') + pct.toFixed(1) + ' % · over ' + fmtTime(act.t));
-    const ok = Math.abs(d) <= Math.max(3, 0.02 * a);
-    setT($('actV'), ok ? '✔ Over the activity the trainer matches the crank power meter' : (d > 0 ? '▲ Trainer reads higher than the crank power meter on average' : '▼ Trainer reads lower than the crank power meter on average'));
-    setS($('actV'), 'color', ok ? 'var(--ok)' : 'var(--warn)');
-  } else {
-    ['actPM', 'actTR', 'actD'].forEach(id => $(id).textContent = '--'); ['actPMs', 'actTRs', 'actDs'].forEach(id => $(id).textContent = '');
-    setT($('actV'), 'Start the ride timer with both the trainer and the power meter connected.'); setS($('actV'), 'color', 'var(--dim)');
-  }
-  const pm5 = cmpAvg(cmp.pm, 5000), tr5 = cmpAvg(cmp.tr, 5000), pm30 = cmpAvg(cmp.pm, 30000), tr30 = cmpAvg(cmp.tr, 30000);
-  setT($('cmpPM'), pm5 == null ? '--' : Math.round(pm5));
-  setT($('cmpTR'), tr5 == null ? '--' : Math.round(tr5));
-  const v = $('cmpV'), dEl = $('cmpD'), note = $('cmpNote');
-  if (!PM.connected || pm5 == null || tr5 == null) { setS(v, 'color', 'var(--dim)'); setT(dEl, '--'); }
-  if (!PM.connected) { setT(v, 'Connect a power meter to compare.'); setT(note, ''); return; }
-  if (pm5 == null) { setT(v, 'No power meter data (pedal / wake the crank).'); return; }
-  if (tr5 == null) { setT(v, 'No trainer power received — connect the trainer.'); return; }
-  const diff = tr5 - pm5, tol = Math.max(5, 0.03 * pm5);
-  setT(dEl, (diff >= 0 ? '+' : '') + diff.toFixed(0) + ' W' + (pm5 >= 20 ? ' (' + (diff / pm5 * 100).toFixed(1) + '%)' : ''));
-  if (pm5 < 20 && tr5 < 20) { setT(v, 'Both near 0 — pedal to compare.'); setS(v, 'color', 'var(--dim)'); }
-  else if (Math.abs(diff) <= tol) { setT(v, '✔ MATCH — trainer is reporting the crank power'); setS(v, 'color', 'var(--ok)'); }
-  else { setT(v, '✖ DIFFERENT — trainer shows its own power'); setS(v, 'color', 'var(--bad)'); }
-  const d30 = (pm30 != null && tr30 != null) ? (tr30 - pm30) : null;
-  setT(note, 'Compared on 5 s averages (match = within max(5 W, 3 %)).' + (d30 != null ? ` 30 s averages: PM ${pm30.toFixed(0)} W, trainer ${tr30.toFixed(0)} W (${d30 >= 0 ? '+' : ''}${d30.toFixed(1)} W).` : '') + ' Compare at steady pedalling; sprints and the trainer\'s own smoothing cause short differences.');
+  $('ftp').value = S.ftp;
 }
 
 function adjustBase(d) {
@@ -1362,7 +1300,6 @@ function initUI() {
   $('aStart').addEventListener('input', e => { S.aStart = +e.target.value; saveSettings(); syncControls(); });
   $('aMax').addEventListener('input', e => { S.aMax = +e.target.value; saveSettings(); syncControls(); });
   bindNum('wind', 'wind', -40, 60); bindNum('mass', 'mass', 30, 200); bindNum('cda', 'cda', 0.1, 0.8); bindNum('crr', 'crr', 0.001, 0.02); bindNum('ftp', 'ftp', 50, 600);
-  $('selSrc').addEventListener('change', e => { S.src = e.target.value; saveSettings(); log('Control power source → ' + (S.src === 'pm' ? 'power meter' : 'trainer')); });
   $('wkFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadWorkoutFile(f); });
   $('wkStart').onclick = startWorkout;
   $('wkNext').onclick = skipLap;
@@ -1371,7 +1308,6 @@ function initUI() {
   $('sdCancel').onclick = async () => { await BLE.enqueue(() => BLE._cp([0x13, 0x02])); sdFinish('idle'); };
   $('pzBtn').onclick = zeroOffset;
   $('hcBtn').onclick = runHealthCheck;
-  $('actReset').onclick = () => { act.t = 0; act.pm = 0; act.tr = 0; };
   $('wkStop').onclick = () => { if (W.active) { endStep(); W.active = false; W.done = true; log('Workout ended manually'); } };
   document.querySelectorAll('.chipbtn').forEach(b => b.addEventListener('click', () => {
     S[b.dataset.set] = +b.dataset.v; saveSettings(); syncControls();
@@ -1766,7 +1702,7 @@ function drawProfile() {
   setT($('wkProfSub'), '· bars show each step\'s target range, line = your lap average');
 }
 
-const PAGES = ['workout', 'capture', 'live', 'controls', 'power', 'service', 'log'];
+const PAGES = ['workout', 'capture', 'live', 'controls', 'service', 'log'];
 function showPage(p) {
   if (!PAGES.includes(p)) p = 'workout';
   document.querySelectorAll('.page').forEach(e => e.classList.toggle('show', e.id === 'page-' + p));
