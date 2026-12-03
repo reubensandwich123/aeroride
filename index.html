@@ -198,6 +198,26 @@ canvas#chart{width:100%;height:100%;display:block}
 #log{background:#070a0f;border:1px solid var(--line);border-radius:10px;height:62vh;overflow:auto;font:12.5px/1.5 Consolas,monospace;padding:10px;white-space:pre-wrap}
 #log .tx{color:#7cc7ff}#log .rx{color:#9be28b}#log .err{color:var(--bad)}#log .warn{color:var(--warn)}#log .dim{color:var(--dim)}
 
+/* ---------- capture planner ---------- */
+canvas#cpProfile{width:100%;height:240px;display:block;touch-action:none;cursor:crosshair}
+.cprule{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.cprule select{padding:6px 8px;font-size:14px}.cprule input[type=number]{width:70px;padding:6px 8px}
+.cpdel{min-height:0!important;padding:4px 10px;margin-left:auto;background:none;border-color:var(--line2);color:var(--dim)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;vertical-align:middle}
+.seg button{border:0;border-radius:0;padding:6px 12px;min-height:0!important;font-size:13px;background:var(--card2)}
+.seg button.on{background:#1d4ed8;color:#fff}
+.cpsel{margin-top:10px;padding:10px 12px;background:var(--card2);border:1px solid var(--line);border-radius:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;min-height:50px;font-size:14px}
+.cplist{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}.cplist td,.cplist th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+.cplist th{color:var(--dim);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.ovgrid{display:grid;grid-template-columns:270px 1fr;gap:18px;align-items:start}
+.ovitems{display:block}.ovitems label,.ovitems span{display:flex;gap:10px;align-items:center;padding:5px 0;font-size:15px;color:var(--text)}
+.ovitems input[type=checkbox]{width:20px;height:20px;accent-color:#3b82f6}
+canvas#cpPreview{width:100%;display:block;border-radius:12px;border:1px solid var(--line2);background:#000}
+#capToast{position:fixed;top:calc(78px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:250;pointer-events:none;display:none;
+  padding:12px 28px;border-radius:999px;font-size:28px;font-weight:800;background:rgba(17,24,34,.94);border:2px solid var(--brand);box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:nowrap}
+#capToast.show{display:block}#capToast.rec{border-color:var(--bad);color:#fecaca}#capToast.soon{border-color:var(--warn)}#capToast.shot{border-color:var(--ok)}
+@media (max-width:900px){.ovgrid{grid-template-columns:1fr}}
+
 /* ---------- lock screen ---------- */
 #lockOv{position:fixed;inset:0;z-index:200;display:none;touch-action:none;-webkit-user-select:none;user-select:none;
   box-shadow:inset 0 0 0 4px rgba(106,168,255,.55);background:rgba(10,14,20,.04)}
@@ -279,6 +299,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   </div>
   <nav id="nav">
     <button data-page="workout">Workout</button>
+    <button data-page="capture">Capture</button>
     <button data-page="live">Live</button>
     <button data-page="controls">Controls</button>
     <button data-page="power">Power check</button>
@@ -288,6 +309,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 </header>
 
 <div id="lockOv" aria-label="Screen locked"><div id="unlockBtn"><div class="fill" id="unlockFill"></div><span>🔒 Locked · hold 1.5 s to unlock</span></div></div>
+<div id="capToast"></div>
 <div id="banner"><span id="bannerMsg"></span><button id="bannerBtn" style="display:none"></button></div>
 
 <main>
@@ -362,6 +384,37 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 </section>
 
 <!-- ===================== LIVE ===================== -->
+<section id="page-capture" class="page">
+  <div class="card">
+    <div class="chead">Capture plan <span id="cpWk" style="font-weight:500;letter-spacing:0;text-transform:none"></span></div>
+    <p class="svcp">Set this up <b>before the ride</b>. Once you press <b>Start workout</b> it is all automatic: a 3-2-1 countdown appears on screen, then AeroRide captures at each point. <b>The camera isn't connected yet</b> — for now each point shows on screen and is logged, so you can check the timing on a real ride.</p>
+    <div class="chips" id="cpPresets"></div>
+    <div id="cpRules"></div>
+    <div class="row" style="margin-top:10px"><button id="cpAddRule">+ Add rule</button><button id="cpSaveDef">Use these rules for new workouts</button></div>
+  </div>
+  <div class="card">
+    <div class="chead">Timeline <span class="sp"></span><span style="font-weight:500;letter-spacing:0;text-transform:none">Tap adds:</span>
+      <span class="seg" id="cpAddSeg"><button data-k="photo">📸 Photo</button><button data-k="video">🎥 Video</button><button data-k="both">📸+🎥</button></span></div>
+    <canvas id="cpProfile"></canvas>
+    <div id="cpSel" class="cpsel"></div>
+    <div id="cpSum" class="hint" style="margin-top:8px"></div>
+    <details style="margin-top:6px"><summary>All capture points</summary><table id="cpList" class="cplist"></table></details>
+  </div>
+  <div class="card">
+    <div class="chead">Overlay — stats burned into photos &amp; videos</div>
+    <div class="ovgrid">
+      <div>
+        <div id="ovItems" class="ovitems"></div>
+        <div class="ctl" style="margin-top:12px"><label>Position</label><select id="ovPos" style="width:100%"><option value="bottom">Bottom</option><option value="top">Top</option></select></div>
+        <div class="ctl"><label>Format</label><select id="ovAspect" style="width:100%"><option value="16:9">Landscape 16:9</option><option value="9:16">Portrait 9:16 (Stories)</option></select></div>
+        <div class="ctl"><label>Default video length (s)</label><input type="number" id="ovVlen" min="3" max="60" step="1"></div>
+        <label class="ovitems"><span><input type="checkbox" id="ovCount"> 3-2-1 countdown on screen</span></label>
+      </div>
+      <div><div class="hint" style="margin-bottom:6px">Preview (sample numbers; shows live numbers during a workout)</div><canvas id="cpPreview"></canvas></div>
+    </div>
+  </div>
+</section>
+
 <section id="page-live" class="page">
   <div id="tiles">
     <div class="tile pow" id="tPow"><div class="lab">Power (3 s)<span class="badge" id="noPow">NO POWER</span></div><div class="val"><span id="vPow">--</span><span class="unit">W</span></div><div class="sub" id="sPow">&nbsp;</div></div>
@@ -1146,6 +1199,7 @@ function tick() {
       if (cd != null) { rec.cS = (rec.cS || 0) + cd * dt; rec.cT = (rec.cT || 0) + dt; } }
     while (rec.acc >= 1) { rec.acc -= 1; pushRecord(); }
     if (W.active) tickWorkout(dt, now);
+    capTick(now);
     if (PM.connected && crankFresh(now) && cmp.tr.length && now - cmp.tr[cmp.tr.length - 1].t < 3000) {
       act.t += dt; act.pm += cmp.pm[cmp.pm.length - 1].p * dt; act.tr += cmp.tr[cmp.tr.length - 1].p * dt;
     }
@@ -1212,6 +1266,7 @@ function render(now, noPower) {
   { const t = hrBattText(); setT($('sHR'), t || ' '); setT($('mHRs'), t || ' ');
     const low = HR.connected && DEV.hr.battery != null && DEV.hr.battery < 20; $('sHR').style.color = $('mHRs').style.color = low ? 'var(--warn)' : ''; }
   setT($('mHR'), $('vHR').textContent); setT($('mRes'), $('vRes').textContent); setT($('mResS'), $('sRes').textContent);
+  if (pageOn('capture') && W.active) drawPreview();
   if (pageOn('power')) renderCompare();
   if (pageOn('workout')) renderWorkout(now);
   renderService();
@@ -1297,6 +1352,7 @@ function bindNum(id, key, lo, hi) {
 }
 
 function initUI() {
+  initCapture();
   initLock();
   initNav();
   syncControls();
@@ -1491,6 +1547,7 @@ function startWorkout() {
   if (!W.steps.length) return;
   resetWorkoutProgress(); rec.laps = [];
   W.active = true; startStepClock(); beep(880, 250);
+  capStart();
   setTimerRunning(true);
   log('Workout started: ' + W.name + ' (' + W.steps.length + ' steps)');
 }
@@ -1539,7 +1596,8 @@ async function loadWorkoutFile(file) {
   try {
     const msgs = decodeFit(await file.arrayBuffer());
     const w = buildWorkout(msgs, file.name);
-    W.name = w.name; W.steps = w.steps; resetWorkoutProgress(); rec.laps = [];
+    W.name = w.name; W.steps = w.steps; resetWorkoutProgress(); rec.laps = []; CPsel = null;
+    if ($('page-capture').classList.contains('show')) renderCapture();
     const tot = w.steps.reduce((a, s) => a + (s.durS || 0), 0);
     log('Workout loaded: ' + w.name + ', ' + w.steps.length + ' steps, ' + fmtMS(tot) + ' timed');
     hideBanner();
@@ -1708,13 +1766,14 @@ function drawProfile() {
   setT($('wkProfSub'), '· bars show each step\'s target range, line = your lap average');
 }
 
-const PAGES = ['workout', 'live', 'controls', 'power', 'service', 'log'];
+const PAGES = ['workout', 'capture', 'live', 'controls', 'power', 'service', 'log'];
 function showPage(p) {
   if (!PAGES.includes(p)) p = 'workout';
   document.querySelectorAll('.page').forEach(e => e.classList.toggle('show', e.id === 'page-' + p));
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.page === p));
   try { if (location.hash !== '#' + p) history.replaceState(null, '', '#' + p); } catch (e) {}
   if (p === 'log') logEl.scrollTop = logEl.scrollHeight;
+  if (p === 'capture') renderCapture();
 }
 function initNav() {
   document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => showPage(b.dataset.page)));
@@ -1935,6 +1994,377 @@ function initLock() {
   });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => btn.addEventListener(t, cancelUnlock));
   $('btnLock').onclick = () => setLock(true);
+}
+
+/* ============================================================
+   Capture planner: rules + custom markers on the workout timeline, overlay stats,
+   and the automatic runtime (countdown + fire at each planned point).
+   The camera itself plugs into fireCapture() later.
+   ============================================================ */
+const CAPKEY = KEY + '.cap';
+const OV_ITEMS = [
+  ['step', 'Step name & set', 1], ['timeleft', 'Time left in step', 1], ['elapsed', 'Ride time', 0],
+  ['power', 'Power (3 s)', 1], ['lapPower', 'Lap avg power', 1], ['target', 'Target power', 1], ['gauge', 'Target gauge', 1],
+  ['cadence', 'Cadence', 1], ['lapCad', 'Lap avg cadence', 0], ['hr', 'Heart rate', 1],
+  ['res', 'Resistance %', 0], ['speed', 'Virtual speed', 0], ['profile', 'Mini workout profile', 1]];
+const ovDefaults = () => Object.fromEntries(OV_ITEMS.map(x => [x[0], !!x[2]]));
+let CAP = { defaults: { rules: [{ id: 1, when: 'start', sec: 10, steps: 'work', kind: 'photo', vlen: 10 }] },
+            ov: { items: ovDefaults(), pos: 'bottom', aspect: '16:9', countdown: true, vlen: 10 }, byWorkout: {} };
+try {
+  const sv = JSON.parse(localStorage.getItem(CAPKEY) || 'null');
+  if (sv) { CAP.defaults = sv.defaults || CAP.defaults; CAP.byWorkout = sv.byWorkout || {}; CAP.ov = Object.assign(CAP.ov, sv.ov || {}); CAP.ov.items = Object.assign(ovDefaults(), (sv.ov || {}).items || {}); }
+} catch (e) {}
+const saveCap = () => { try { localStorage.setItem(CAPKEY, JSON.stringify(CAP)); } catch (e) {} };
+let capUid = Date.now();
+const clone = o => JSON.parse(JSON.stringify(o));
+function plan() {                       // plan for the loaded workout (created from the default rules)
+  const k = W.name || '_none';
+  if (!CAP.byWorkout[k]) CAP.byWorkout[k] = { rules: clone(CAP.defaults.rules), custom: [] };
+  return CAP.byWorkout[k];
+}
+function planChanged() { saveCap(); if (W.active) CAPRUN.evs = buildCaptures(); renderCapture(); }
+
+const isWork = s => s.inten === 'Interval' || s.inten === 'Active' || s.inten === 'Other';
+function stepMatches(s, f) {
+  if (f === 'all') return true;
+  if (f === 'work') return isWork(s);
+  if (f === 'recovery') return s.inten === 'Rest' || s.inten === 'Recovery';
+  if (f === 'warm') return s.inten === 'Warm-up' || s.inten === 'Cool-down';
+  if (f === 'lastset') return isWork(s) && s.setN > 0 && s.setI === s.setN;
+  if (f && f.startsWith('name:')) return s.name === f.slice(5);
+  return false;
+}
+const cdur = s => s.durS || (s.durM ? s.durM / 8 : 60);      // drawing width for open/distance steps
+const KIND_TXT = { photo: '📸 Photo', video: '🎥 Video', both: '📸+🎥' };
+const WHEN_TXT = { start: 'Start of lap', middle: 'Middle of lap', end: 'End of lap', into: 'seconds into lap', before: 'seconds before lap ends' };
+const STEPS_TXT = { all: 'every lap', work: 'work intervals', recovery: 'recovery laps', warm: 'warm-up & cool-down', lastset: 'final set only' };
+
+function buildCaptures() {
+  if (!W.steps.length) return [];
+  const P = plan(), out = [];
+  W.steps.forEach((s, i) => {
+    const d = s.type === 'time' ? s.durS : null;
+    P.rules.forEach(r => {
+      if (!stepMatches(s, r.steps)) return;
+      const vl = r.kind === 'photo' ? 0 : r.vlen;
+      let off;
+      if (r.when === 'start') off = 0;
+      else if (r.when === 'middle') { if (!d) return; off = Math.max(0, d / 2 - vl / 2); }     // video centred on the middle
+      else if (r.when === 'end') { if (!d) return; off = Math.max(0, d - Math.max(vl, 1)); }  // finishes as the lap ends
+      else if (r.when === 'into') { off = r.sec; if (d && off >= d) return; }
+      else if (r.when === 'before') { if (!d) return; off = Math.max(0, d - r.sec); }
+      out.push({ step: i, off: Math.round(off), kind: r.kind, vlen: r.vlen, src: 'rule', rid: r.id });
+    });
+  });
+  P.custom.forEach(c => { if (c.step < W.steps.length) out.push(Object.assign({ src: 'custom' }, c)); });
+  const seen = new Set();
+  return out.filter(e => { const k = e.step + '|' + e.off + '|' + e.kind; if (seen.has(k)) return false; seen.add(k); return true; })
+            .sort((a, b) => a.step - b.step || a.off - b.off || (a.src === 'custom') - (b.src === 'custom'));
+}
+
+/* ---------- presets ---------- */
+const CAP_PRESETS = {
+  lapPhoto: { label: '📸 Photo at every lap start', rule: { when: 'start', steps: 'all', kind: 'photo' } },
+  midVideo: { label: '🎥 Video mid every interval', rule: { when: 'middle', steps: 'work', kind: 'video', vlen: 10 } },
+  endVideo: { label: '🎥 Last 10 s of every interval', rule: { when: 'end', steps: 'work', kind: 'video', vlen: 10 } },
+  finalSet: { label: '📸+🎥 Final set', rule: { when: 'middle', steps: 'lastset', kind: 'both', vlen: 10 } },
+};
+function addRule(r) { const P = plan(); P.rules.push(Object.assign({ id: ++capUid, when: 'start', sec: 10, steps: 'work', kind: 'photo', vlen: CAP.ov.vlen }, r)); planChanged(); }
+
+/* ---------- timeline editor ---------- */
+let CPsel = null, CPdrag = null, CPaddKind = 'photo', CPevs = [];
+function cpGeo(w, h) {
+  const L = 46, Rr = 10, T = 40, B = 22, pw = w - L - Rr, ph = h - T - B, starts = []; let tot = 0;
+  W.steps.forEach(s => { starts.push(tot); tot += cdur(s); });
+  return { L, T, pw, ph, h, starts, tot, X: t => L + t / tot * pw, T2: x => clamp((x - L) / pw, 0, 1) * tot };
+}
+const evAbs = (g, e) => g.starts[e.step] + e.off;
+const isSelEv = e => CPsel && ((CPsel.src === 'custom' && e.src === 'custom' && e.id === CPsel.id) || (CPsel.src === 'rule' && e.src === 'rule' && e.step === CPsel.step && e.off === CPsel.off && e.rid === CPsel.rid));
+function drawCapPlan() {
+  const cv = $('cpProfile'); if (!cv) return;
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  c.font = '13px Segoe UI, system-ui';
+  if (!W.steps.length) { c.fillStyle = '#8394aa'; c.textAlign = 'center'; c.fillText('Load a workout on the Workout page to plan captures', w / 2, h / 2); return; }
+  const g = cpGeo(w, h), tg = W.steps.map(stepTarget);
+  const ymax = Math.max(150, ...tg.map(t => t ? t.hi * 1.12 : 0)), y = v => g.T + g.ph - clamp(v / ymax, 0, 1) * g.ph;
+  c.font = '11px Segoe UI, system-ui'; c.strokeStyle = '#223044'; c.lineWidth = 1; c.fillStyle = '#8394aa';
+  for (const v of [0, Math.round(ymax / 2), Math.round(ymax)]) { c.beginPath(); c.moveTo(g.L, y(v)); c.lineTo(g.L + g.pw, y(v)); c.stroke(); c.textAlign = 'right'; c.fillText(v + ' W', g.L - 6, y(v) + 4); }
+  W.steps.forEach((s, i) => {
+    const x = g.X(g.starts[i]), bw = Math.max(1, cdur(s) / g.tot * g.pw), t = tg[i], col = INT_COL[s.inten] || '#94a3b8';
+    c.fillStyle = col;
+    if (t) { c.globalAlpha = 0.3; c.fillRect(x + 1, y(t.lo), bw - 2, y(0) - y(t.lo)); c.globalAlpha = 0.9; c.fillRect(x + 1, y(t.hi), bw - 2, y(t.lo) - y(t.hi)); }
+    else { c.globalAlpha = 0.4; c.fillRect(x + 1, y(ymax * 0.25), bw - 2, y(0) - y(ymax * 0.25)); }
+    c.globalAlpha = 1;
+  });
+  c.fillStyle = 'rgba(255,255,255,.04)'; c.fillRect(g.L, 2, g.pw, g.T - 6);
+  c.fillStyle = '#8394aa'; c.textAlign = 'left'; c.fillText('0:00', g.L, h - 5); c.textAlign = 'right'; c.fillText(fmtMS(g.tot), g.L + g.pw, h - 5);
+  CPevs = buildCaptures();
+  CPevs.forEach(e => {
+    const t = evAbs(g, e), x = g.X(t), col = e.src === 'custom' ? '#fbbf24' : '#6aa8ff', sel = isSelEv(e);
+    c.strokeStyle = col; c.globalAlpha = sel ? 0.9 : 0.45; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(x, g.T); c.lineTo(x, g.T + g.ph); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+    if (e.kind !== 'photo') {                     // video: bar for its length
+      const x2 = g.X(Math.min(g.tot, t + e.vlen));
+      c.fillStyle = col; c.globalAlpha = 0.6; c.fillRect(x, 6, Math.max(4, x2 - x), 9); c.globalAlpha = 1;
+    }
+    c.beginPath(); c.arc(x, e.kind === 'video' ? 10 : 26, sel ? 8 : 6, 0, Math.PI * 2);
+    c.fillStyle = col; c.fill();
+    if (sel) { c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.stroke(); c.lineWidth = 1; }
+  });
+}
+function cpPointer(e) {
+  if (!W.steps.length) return;
+  const cv = $('cpProfile'), r = cv.getBoundingClientRect(), x = e.clientX - r.left;
+  const g = cpGeo(cv.clientWidth, cv.clientHeight);
+  const toStepOff = xx => {
+    const t = g.T2(xx); let i = 0; while (i + 1 < g.starts.length && g.starts[i + 1] <= t) i++;
+    const s = W.steps[i]; let off = Math.round(t - g.starts[i]);
+    off = s.type === 'time' ? clamp(off, 0, Math.max(0, Math.floor(s.durS) - 1)) : clamp(off, 0, 59);
+    return { step: i, off };
+  };
+  if (e.type === 'pointerdown') {
+    let best = null, bd = 14;
+    CPevs.forEach(ev => { const d = Math.abs(g.X(evAbs(g, ev)) - x) - (ev.src === 'custom' ? 3 : 0); if (d < bd) { bd = d; best = ev; } });
+    if (best) {
+      CPsel = best.src === 'custom' ? { src: 'custom', id: best.id } : { src: 'rule', step: best.step, off: best.off, rid: best.rid };
+      CPdrag = best.src === 'custom' ? best.id : null;
+    } else {
+      const so = toStepOff(x), c = Object.assign({ id: ++capUid, kind: CPaddKind, vlen: CAP.ov.vlen }, so);
+      plan().custom.push(c); CPsel = { src: 'custom', id: c.id }; CPdrag = c.id; saveCap();
+    }
+    try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+    renderCapture();
+  } else if (e.type === 'pointermove' && CPdrag != null) {
+    const c = plan().custom.find(z => z.id === CPdrag); if (!c) return;
+    const so = toStepOff(x); if (so.step !== c.step || so.off !== c.off) { c.step = so.step; c.off = so.off; drawCapPlan(); renderCapSel(); }
+  } else if ((e.type === 'pointerup' || e.type === 'pointercancel') && CPdrag != null) { CPdrag = null; planChanged(); }
+}
+function renderCapSel() {
+  const el = $('cpSel');
+  if (!CPsel || !W.steps.length) { el.innerHTML = '<span class="hint">Tap an empty spot on the graph to add a capture point (drag to adjust). Tap a marker to edit it. <b style="color:#6aa8ff">Blue</b> = from a rule, <b style="color:#fbbf24">yellow</b> = custom.</span>'; return; }
+  if (CPsel.src === 'rule') {
+    const r = plan().rules.find(z => z.id === CPsel.rid), s = W.steps[CPsel.step];
+    el.innerHTML = '<span><b>From rule:</b> ' + (r ? ruleText(r) : '') + ' → ' + fmtMS(CPsel.off) + ' into "' + escH(s.name) + '"' + (s.setN ? ' (set ' + s.setI + '/' + s.setN + ')' : '') + '. Edit or delete the rule above to change it.</span>';
+    return;
+  }
+  const c = plan().custom.find(z => z.id === CPsel.id); if (!c) { CPsel = null; return renderCapSel(); }
+  const s = W.steps[c.step];
+  el.innerHTML = '<span><b>Custom:</b> ' + fmtMS(c.off) + ' into "' + escH(s.name) + '"' + (s.setN ? ' (set ' + s.setI + '/' + s.setN + ')' : '') + '</span>' +
+    '<span class="seg">' + ['photo', 'video', 'both'].map(k => '<button data-ck="' + k + '" class="' + (c.kind === k ? 'on' : '') + '">' + KIND_TXT[k] + '</button>').join('') + '</span>' +
+    (c.kind !== 'photo' ? '<span class="seg"><button data-cl="-5">−</button><button disabled style="opacity:1">' + c.vlen + ' s</button><button data-cl="5">+</button></span>' : '') +
+    '<button data-cdel="1" class="danger" style="min-height:0;padding:6px 12px">Delete</button>';
+}
+const escH = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+function ruleText(r) {
+  const when = (r.when === 'into' || r.when === 'before') ? r.sec + ' ' + WHEN_TXT[r.when] : WHEN_TXT[r.when];
+  const st = STEPS_TXT[r.steps] || ('"' + r.steps.slice(5) + '" laps');
+  return KIND_TXT[r.kind] + (r.kind !== 'photo' ? ' ' + r.vlen + ' s' : '') + ' · ' + when + ' · ' + st;
+}
+
+/* ---------- rules editor ---------- */
+function renderRules() {
+  const P = W.steps.length ? plan() : { rules: CAP.defaults.rules, custom: [] };
+  const names = [...new Set(W.steps.map(s => s.name))];
+  const opt = (v, t, cur) => '<option value="' + escH(v) + '"' + (v === cur ? ' selected' : '') + '>' + escH(t) + '</option>';
+  $('cpRules').innerHTML = P.rules.length ? P.rules.map(r =>
+    '<div class="cprule" data-rid="' + r.id + '">' +
+    '<select data-f="kind">' + ['photo', 'video', 'both'].map(k => opt(k, KIND_TXT[k], r.kind)).join('') + '</select>' +
+    (r.kind !== 'photo' ? '<label class="inl"><input type="number" data-f="vlen" min="3" max="60" step="1" value="' + r.vlen + '"> s long</label>' : '') +
+    '<select data-f="when">' + Object.keys(WHEN_TXT).map(k => opt(k, k === 'into' || k === 'before' ? 'N ' + WHEN_TXT[k] : WHEN_TXT[k], r.when)).join('') + '</select>' +
+    (r.when === 'into' || r.when === 'before' ? '<label class="inl">N = <input type="number" data-f="sec" min="0" max="3600" step="1" value="' + r.sec + '"> s</label>' : '') +
+    '<span class="hint">on</span><select data-f="steps">' + Object.keys(STEPS_TXT).map(k => opt(k, STEPS_TXT[k], r.steps)).join('') +
+      names.map(n => opt('name:' + n, '"' + n + '" laps', r.steps)).join('') + '</select>' +
+    '<button data-del="1" class="cpdel" title="Delete rule">✕</button></div>').join('')
+    : '<div class="hint" style="padding:8px 0">No rules — add one, pick a preset, or tap the graph for custom points.</div>';
+}
+function onRuleEdit(e) {
+  const row = e.target.closest('.cprule'); if (!row) return;
+  const P = W.steps.length ? plan() : CAP.defaults, r = P.rules.find(z => z.id === +row.dataset.rid); if (!r) return;
+  if (e.type === 'click' && e.target.dataset.del) { P.rules = P.rules.filter(z => z !== r); if (W.steps.length) CPsel = null; planChanged(); return; }
+  const f = e.target.dataset.f; if (!f || e.type !== 'change') return;
+  r[f] = (f === 'vlen' || f === 'sec') ? clamp(Math.round(+e.target.value || 0), f === 'vlen' ? 3 : 0, f === 'vlen' ? 60 : 3600) : e.target.value;
+  planChanged();
+}
+
+/* ---------- overlay drawing (same function will draw over the camera frames) ---------- */
+function ovData(sample) {
+  if (sample) return { step: 'VO2 max', inten: 'Interval', setI: 3, setN: 4, left: 110, elapsed: 1938, power: 372, lapP: 355, tgt: { lo: 343, hi: 419, mid: 381 },
+                       cad: 97, lapC: 98, hr: 168, res: 14.5, speed: 41.2, prog: { idx: 5, frac: 0.54 } };
+  const s = W.active ? W.steps[W.idx] : null, now = performance.now();
+  return { step: s ? s.name : (W.name || 'Free ride'), inten: s ? s.inten : '', setI: s ? s.setI : 0, setN: s ? s.setN : 0,
+           left: s && s.type === 'time' ? Math.max(0, s.durS - W.stepT) : null, elapsed: R.timer.elapsed,
+           power: wkPower3s(now), lapP: W.pT > 0 ? W.psum / W.pT : null, tgt: s ? stepTarget(s) : null,
+           cad: (R.cadence != null && now - R.lastCadT < 3000) ? R.cadence : null, lapC: W.cT > 0 ? W.csum / W.cT : null,
+           hr: (R.hr != null && now - R.lastHrT < 5000) ? R.hr : null, res: ctl.cur, speed: R.v * 3.6,
+           prog: s ? { idx: W.idx, frac: s.type === 'time' ? W.stepT / s.durS : 0 } : null };
+}
+function drawOverlay(c, w, h, d, ov) {
+  const it = ov.items, u = Math.min(w, h) / 720, pad = 26 * u, F = 'Segoe UI, system-ui, -apple-system, sans-serif';
+  const tgtCol = v => !d.tgt || v == null ? '#ffffff' : v > d.tgt.hi ? '#f87171' : v < d.tgt.lo ? '#fbbf24' : '#34d399';
+  const tiles = [];
+  const fmt = v => v == null ? '--' : Math.round(v);
+  if (it.power) tiles.push(['POWER', fmt(d.power), 'W', '#fbbf24']);
+  if (it.lapPower) tiles.push(['LAP AVG', fmt(d.lapP), 'W', tgtCol(d.lapP)]);
+  if (it.target && d.tgt) tiles.push(['TARGET', d.tgt.mid, 'W', '#ffffff']);
+  if (it.cadence) tiles.push(['CADENCE', fmt(d.cad), 'rpm', '#ffffff']);
+  if (it.lapCad) tiles.push(['LAP CAD', fmt(d.lapC), 'rpm', '#ffffff']);
+  if (it.hr) tiles.push(['HR', fmt(d.hr), 'bpm', '#fb7185']);
+  if (it.res) tiles.push(['RESIST', d.res == null ? '--' : d.res.toFixed(1), '%', '#22d3ee']);
+  if (it.speed) tiles.push(['SPEED', d.speed == null ? '--' : d.speed.toFixed(1), 'km/h', '#34d399']);
+  const tileW = 150 * u, perRow = Math.max(1, Math.floor((w - 2 * pad) / tileW)), rows = Math.ceil(tiles.length / perRow);
+  const headH = (it.step || it.timeleft || it.elapsed) ? 52 * u : 0, tileH = 84 * u;
+  const gaugeH = it.gauge && d.tgt ? 34 * u : 0, profH = it.profile && W.steps.length ? 30 * u : (it.profile ? 30 * u : 0);
+  const bandH = pad + headH + rows * tileH + gaugeH + profH + pad * 0.6;
+  const top = ov.pos === 'top' ? 0 : h - bandH;
+  const gr = c.createLinearGradient(0, ov.pos === 'top' ? bandH : top, 0, ov.pos === 'top' ? 0 : h);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.35, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,.78)');
+  c.fillStyle = gr; c.fillRect(0, top, w, bandH);
+  let yy = top + pad;
+  c.textBaseline = 'alphabetic';
+  if (headH) {
+    c.textAlign = 'left'; c.fillStyle = '#fff'; c.font = '800 ' + 36 * u + 'px ' + F;
+    let x = pad;
+    if (it.step) {
+      c.fillText(d.step, x, yy + 36 * u); x += c.measureText(d.step).width + 14 * u;
+      if (d.setN) {
+        const t = 'SET ' + d.setI + '/' + d.setN; c.font = '700 ' + 20 * u + 'px ' + F; const tw = c.measureText(t).width + 18 * u;
+        c.fillStyle = 'rgba(106,168,255,.9)'; c.fillRect(x, yy + 12 * u, tw, 28 * u); c.fillStyle = '#0a0e14'; c.fillText(t, x + 9 * u, yy + 33 * u);
+      }
+    }
+    c.textAlign = 'right'; let xr = w - pad;
+    if (it.timeleft && d.left != null) { c.font = '800 ' + 36 * u + 'px ' + F; c.fillStyle = '#fff'; const t = fmtMS(d.left) + ' left'; c.fillText(t, xr, yy + 36 * u); xr -= c.measureText(t).width + 20 * u; }
+    if (it.elapsed) { c.font = '600 ' + 22 * u + 'px ' + F; c.fillStyle = 'rgba(255,255,255,.75)'; c.fillText('⏱ ' + fmtTime(d.elapsed), xr, yy + 34 * u); }
+    yy += headH;
+  }
+  tiles.forEach((t, i) => {
+    const r = Math.floor(i / perRow), col = i % perRow, x = pad + col * tileW, ty = yy + r * tileH;
+    c.textAlign = 'left'; c.font = '700 ' + 15 * u + 'px ' + F; c.fillStyle = 'rgba(255,255,255,.65)'; c.fillText(t[0], x, ty + 18 * u);
+    c.font = '800 ' + 50 * u + 'px ' + F; c.fillStyle = t[3]; c.fillText(String(t[1]), x, ty + 66 * u);
+    const vw = c.measureText(String(t[1])).width; c.font = '600 ' + 17 * u + 'px ' + F; c.fillStyle = 'rgba(255,255,255,.6)'; c.fillText(t[2], x + vw + 5 * u, ty + 66 * u);
+  });
+  yy += rows * tileH;
+  if (gaugeH) {
+    const gx = pad, gw = w - 2 * pad, gh = 16 * u, gy = yy + 6 * u, span = Math.max(d.tgt.mid * 0.3, 40), b0 = d.tgt.mid - span;
+    const X = v => gx + clamp((v - b0) / (2 * span), 0, 1) * gw;
+    c.fillStyle = 'rgba(255,255,255,.15)'; c.fillRect(gx, gy, gw, gh);
+    c.fillStyle = 'rgba(52,211,153,.45)'; c.fillRect(X(d.tgt.lo), gy, X(d.tgt.hi) - X(d.tgt.lo), gh);
+    c.fillStyle = '#fff'; c.fillRect(X(d.tgt.mid) - 1.5 * u, gy - 3 * u, 3 * u, gh + 6 * u);
+    if (d.lapP != null) { c.fillStyle = tgtCol(d.lapP); c.fillRect(X(d.lapP) - 5 * u, gy - 5 * u, 10 * u, gh + 10 * u); }
+    yy += gaugeH;
+  }
+  if (profH) {
+    const px = pad, pw = w - 2 * pad, ph = 14 * u, py = yy + 8 * u;
+    const steps = W.steps.length ? W.steps : null;
+    if (steps) {
+      const tot = steps.reduce((a, s) => a + cdur(s), 0); let x = px;
+      steps.forEach((s, i) => { const bw = cdur(s) / tot * pw; c.fillStyle = INT_COL[s.inten] || '#94a3b8'; c.globalAlpha = d.prog && i < d.prog.idx ? 0.35 : 0.9; c.fillRect(x, py, Math.max(1, bw - 1 * u), ph); x += bw; });
+      c.globalAlpha = 1;
+      if (d.prog) { const pos = px + (steps.slice(0, d.prog.idx).reduce((a, s) => a + cdur(s), 0) + clamp(d.prog.frac, 0, 1) * cdur(steps[d.prog.idx])) / tot * pw; c.fillStyle = '#fff'; c.fillRect(pos - 2 * u, py - 5 * u, 4 * u, ph + 10 * u); }
+    } else {
+      const segs = [['#60a5fa', .2], ['#f87171', .1], ['#34d399', .08], ['#f87171', .1], ['#34d399', .08], ['#f87171', .1], ['#34d399', .08], ['#f87171', .1], ['#60a5fa', .16]];
+      let x = px; segs.forEach(([col, f], i) => { c.fillStyle = col; c.globalAlpha = i < 5 ? 0.35 : 0.9; c.fillRect(x, py, f * pw - 1 * u, ph); x += f * pw; });
+      c.globalAlpha = 1; c.fillStyle = '#fff'; c.fillRect(px + 0.62 * pw, py - 5 * u, 4 * u, ph + 10 * u);
+    }
+  }
+  c.textAlign = ov.pos === 'top' ? 'right' : 'right'; c.font = '700 ' + 16 * u + 'px ' + F; c.fillStyle = 'rgba(255,255,255,.55)';
+  c.fillText('AeroRide', w - pad, ov.pos === 'top' ? h - pad * 0.7 : pad + 4 * u);
+}
+let pvT = 0;
+function drawPreview(force) {
+  const cv = $('cpPreview'); if (!cv) return;
+  const n = performance.now(); if (!force && n - pvT < 1000) return; pvT = n;
+  const portrait = CAP.ov.aspect === '9:16';
+  cv.style.aspectRatio = portrait ? '9 / 16' : '16 / 9'; cv.style.maxWidth = portrait ? '340px' : '100%';
+  const W0 = portrait ? 720 : 1280, H0 = portrait ? 1280 : 720;
+  if (cv.width !== W0 || cv.height !== H0) { cv.width = W0; cv.height = H0; }
+  const c = cv.getContext('2d');
+  const bg = c.createLinearGradient(0, 0, W0, H0); bg.addColorStop(0, '#26303d'); bg.addColorStop(1, '#0f141b');
+  c.fillStyle = bg; c.fillRect(0, 0, W0, H0);
+  c.fillStyle = 'rgba(255,255,255,.07)'; c.font = '700 44px Segoe UI, system-ui'; c.textAlign = 'center';
+  c.fillText('📷 camera view', W0 / 2, H0 * (CAP.ov.pos === 'top' ? 0.75 : 0.32));
+  drawOverlay(c, W0, H0, ovData(!W.active), CAP.ov);
+}
+
+/* ---------- runtime: fully automatic once the workout starts ---------- */
+const CAPRUN = { fired: new Set(), evs: [], recUntil: 0, hideAt: 0 };
+function capStart() { CAPRUN.fired = new Set(); CAPRUN.evs = buildCaptures(); CAPRUN.recUntil = 0; rec.captures = [];
+  if (CAPRUN.evs.length) log('Capture plan armed: ' + CAPRUN.evs.length + ' capture points', 'dim'); }
+function showCapToast(t, cls, ms) { const el = $('capToast'); el.textContent = t; el.className = 'show ' + (cls || ''); CAPRUN.hideAt = ms ? performance.now() + ms : 0; }
+function hideCapToast() { $('capToast').className = ''; }
+function capTick(now) {
+  if (!W.active) { if (CAPRUN.recUntil || $('capToast').className) { CAPRUN.recUntil = 0; hideCapToast(); } return; }
+  const i = W.idx, t = W.stepT; let next = null;
+  for (const e of CAPRUN.evs) {
+    if (e.step !== i) continue;
+    const k = e.step + '|' + e.off + '|' + e.kind;
+    if (CAPRUN.fired.has(k)) continue;
+    if (t >= e.off) { CAPRUN.fired.add(k); fireCapture(e); } else if (!next || e.off < next.off) next = e;
+  }
+  if (CAPRUN.recUntil) {
+    if (now < CAPRUN.recUntil) showCapToast('🔴 REC ' + Math.ceil((CAPRUN.recUntil - now) / 1000) + ' s', 'rec');
+    else { CAPRUN.recUntil = 0; hideCapToast(); }
+  } else if (CAP.ov.countdown && next && next.off - t <= 3.05 && next.off - t > 0) {
+    showCapToast((next.kind === 'video' ? '🎥 Video' : next.kind === 'both' ? '📸+🎥' : '📸 Photo') + ' in ' + Math.ceil(next.off - t), 'soon');
+  } else if (CAPRUN.hideAt && now > CAPRUN.hideAt) { CAPRUN.hideAt = 0; hideCapToast(); }
+  else if (!CAPRUN.hideAt && $('capToast').classList.contains('soon')) hideCapToast();
+}
+function fireCapture(e) {
+  const s = W.steps[e.step];
+  (rec.captures = rec.captures || []).push({ ts: Date.now(), step: e.step, name: s.name, setI: s.setI, setN: s.setN, kind: e.kind, vlen: e.vlen, data: ovData(false) });
+  log('Capture point: ' + KIND_TXT[e.kind] + (e.kind !== 'photo' ? ' ' + e.vlen + ' s' : '') + ' at ' + fmtMS(e.off) + ' into "' + s.name + '" — camera not connected yet', 'rx');
+  beep(1320, 70);
+  if (e.kind !== 'photo') CAPRUN.recUntil = performance.now() + e.vlen * 1000;
+  if (e.kind === 'photo') showCapToast('📸 Snap!', 'shot', 1200);
+  // CAMERA HOOK: when the camera module exists, call camera.photo(overlay) / camera.video(e.vlen, overlay) here.
+}
+
+/* ---------- page render + init ---------- */
+function renderCapture() {
+  const has = W.steps.length > 0;
+  $('cpWk').textContent = has ? '· ' + W.name : '· no workout loaded (rules edited here become the defaults)';
+  renderRules(); drawCapPlan(); renderCapSel();
+  const evs = has ? buildCaptures() : [];
+  const ph = evs.filter(e => e.kind !== 'video').length, vi = evs.filter(e => e.kind !== 'photo');
+  $('cpSum').textContent = has ? (evs.length ? 'This plan: ' + ph + ' photo' + (ph === 1 ? '' : 's') + ', ' + vi.length + ' video' + (vi.length === 1 ? '' : 's') + ' (' + vi.reduce((a, e) => a + e.vlen, 0) + ' s of video).' : 'No capture points yet.') : '';
+  const g = has ? { starts: [] } : null; if (has) { let tot = 0; W.steps.forEach(s => { g.starts.push(tot); tot += cdur(s); }); }
+  $('cpList').innerHTML = evs.length ? '<tr><th>At</th><th>Lap</th><th>Capture</th><th>From</th></tr>' + evs.map(e => { const s = W.steps[e.step];
+    return '<tr><td>' + fmtMS(g.starts[e.step] + e.off) + '</td><td>' + escH(s.name) + (s.setN ? ' <span class="hint">' + s.setI + '/' + s.setN + '</span>' : '') + ' <span class="hint">+' + fmtMS(e.off) + '</span></td><td>' + KIND_TXT[e.kind] + (e.kind !== 'photo' ? ' ' + e.vlen + ' s' : '') + '</td><td>' + (e.src === 'custom' ? 'custom' : 'rule') + '</td></tr>'; }).join('') : '';
+  document.querySelectorAll('#cpAddSeg button').forEach(b => b.classList.toggle('on', b.dataset.k === CPaddKind));
+  document.querySelectorAll('#ovItems input').forEach(cb => { cb.checked = !!CAP.ov.items[cb.dataset.k]; });
+  $('ovPos').value = CAP.ov.pos; $('ovAspect').value = CAP.ov.aspect; $('ovCount').checked = !!CAP.ov.countdown; $('ovVlen').value = CAP.ov.vlen;
+  drawPreview(true);
+}
+function initCapture() {
+  $('ovItems').innerHTML = OV_ITEMS.map(x => '<label><input type="checkbox" data-k="' + x[0] + '"> ' + x[1] + '</label>').join('');
+  $('ovItems').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; CAP.ov.items[k] = e.target.checked; saveCap(); drawPreview(true); });
+  $('ovPos').onchange = e => { CAP.ov.pos = e.target.value; saveCap(); drawPreview(true); };
+  $('ovAspect').onchange = e => { CAP.ov.aspect = e.target.value; saveCap(); drawPreview(true); };
+  $('ovCount').onchange = e => { CAP.ov.countdown = e.target.checked; saveCap(); };
+  $('ovVlen').onchange = e => { CAP.ov.vlen = clamp(Math.round(+e.target.value || 10), 3, 60); saveCap(); renderCapture(); };
+  $('cpPresets').innerHTML = Object.entries(CAP_PRESETS).map(([k, p]) => '<button class="chipbtn" data-preset="' + k + '">' + p.label + '</button>').join('') +
+    '<button class="chipbtn" data-preset="clear">✕ Clear all</button>';
+  $('cpPresets').addEventListener('click', e => {
+    const k = e.target.closest('[data-preset]'); if (!k) return;
+    if (k.dataset.preset === 'clear') { if (W.steps.length) { plan().rules = []; plan().custom = []; } else CAP.defaults.rules = []; CPsel = null; planChanged(); return; }
+    const r = CAP_PRESETS[k.dataset.preset].rule;
+    if (W.steps.length) addRule(r); else { CAP.defaults.rules.push(Object.assign({ id: ++capUid, sec: 10, vlen: CAP.ov.vlen }, r)); planChanged(); }
+  });
+  $('cpRules').addEventListener('change', onRuleEdit); $('cpRules').addEventListener('click', onRuleEdit);
+  $('cpAddRule').onclick = () => { if (W.steps.length) addRule({}); else { CAP.defaults.rules.push({ id: ++capUid, when: 'start', sec: 10, steps: 'work', kind: 'photo', vlen: CAP.ov.vlen }); planChanged(); } };
+  $('cpSaveDef').onclick = () => { if (!W.steps.length) return; CAP.defaults.rules = clone(plan().rules); saveCap(); log('Capture rules saved as default for new workouts'); showBanner('These rules will be used for every new workout you load.', ''); };
+  $('cpAddSeg').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; CPaddKind = b.dataset.k; renderCapture(); });
+  ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach(t => $('cpProfile').addEventListener(t, cpPointer));
+  $('cpSel').addEventListener('click', e => {
+    if (!CPsel || CPsel.src !== 'custom') return;
+    const P = plan(), c = P.custom.find(z => z.id === CPsel.id); if (!c) return;
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ck) c.kind = b.dataset.ck;
+    else if (b.dataset.cl) c.vlen = clamp(c.vlen + +b.dataset.cl, 5, 60);
+    else if (b.dataset.cdel) { P.custom = P.custom.filter(z => z !== c); CPsel = null; }
+    planChanged();
+  });
+  window.addEventListener('resize', () => { if ($('page-capture').classList.contains('show')) { drawCapPlan(); drawPreview(true); } });
 }
 
 /* ---------- Chart ---------- */

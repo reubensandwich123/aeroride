@@ -53,6 +53,14 @@ Why not the original design: the first version raised resistance with *virtual s
 - **🔒 Lock** (header, next to the timer) covers the whole screen so sweat drops and accidental taps can't press anything, scroll, or pull-to-refresh. The dashboard stays visible and keeps updating. To unlock, **press and hold the pill at the bottom for 1.5 s**. Keyboard shortcuts are blocked while locked. Pull-to-refresh/bounce is disabled everywhere, even when unlocked.
 - **Auto-reconnect**: if the HR strap, power meter or trainer drops mid-ride, AeroRide reconnects on its own without the device picker (retries every 1 s, slowing to every 10 s, until it's back). The button shows "retrying…"; tap it to stop trying. The trainer re-requests control and resumes resistance automatically; the ride timer and laps keep going. Disconnecting on purpose never triggers it.
 
+## Capture planner (camera: coming next)
+The **Capture** tab is where you plan photos/videos for a workout before you ride; once you press *Start workout* it's fully automatic.
+- **Rules** apply across the workout: what (📸 photo, 🎥 video of N s, or both) · when (start / middle / end of lap, N s into the lap, N s before it ends) · which laps (every lap, work intervals, recovery, warm-up & cool-down, final set only, or laps with a specific name). Presets: photo at every lap start, video mid every interval, last 10 s of every interval, final set.
+- **Timeline**: tap an empty spot on the workout graph to add a custom point (choose photo/video/both above the graph), drag it to adjust, tap it to change type, video length or delete. Blue markers come from rules, yellow ones are custom. Points are stored as "lap + seconds into the lap", so skipping a lap simply drops that lap's points.
+- **Overlay**: tick which stats are burned in (step & set, time left, ride time, power, lap avg power coloured vs target, target, target gauge, cadence, lap avg cadence, HR, resistance, speed, mini workout profile), position, landscape 16:9 or portrait 9:16 (Stories), default video length, and an on-screen 3-2-1 countdown. The preview uses the same drawing code that will go over the camera image.
+- Plans are saved per workout (by name); *Use these rules for new workouts* makes them the default.
+- **Right now** the camera is not connected: during a ride each point shows the countdown and "Snap!" / "REC" on screen, beeps, and is logged with the stats at that moment, so you can check the timing on a real ride. Recording plugs in after the iPad/Bluefy camera test.
+
 ## Suito prep (once)
 1. Update firmware with Elite's **Upgrado** app.
 2. Spindown-calibrate in **myETraining**.
