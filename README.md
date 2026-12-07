@@ -67,6 +67,12 @@ Controls → **Power zones**: 7 standard zones by default (% of FTP: Recovery <5
 ## Camera source
 Capture → **Camera**: front camera, rear camera, any external/USB camera the browser can see (*Find external cameras*), or "Insta360 / GoPro / other camera recording on its own". **Test camera** shows the live feed with your overlay and checks whether this browser can record video and burn the overlay in. Insta360 can't be controlled from a web page: either use its USB webcam mode (if the iPad browser accepts it) or let it record the whole ride while AeroRide runs the capture plan; adding the overlay to its footage after the ride is planned, not built.
 
+## "No response to op 0x04" (trainer not confirming resistance)
+Each resistance command (FTMS op 0x04) normally gets a confirmation from the trainer. If one goes missing, AeroRide now:
+1. checks the resistance level the trainer itself reports in its data stream — if it matches, the command worked and only the confirmation was lost; after two of those it stops waiting for confirmations (updates every ~0.8 s instead of 3 s+), shown in Service → Health check;
+2. otherwise re-subscribes to the trainer's replies, re-requests control, restarts and retries;
+3. if it still gets nothing twice, shows one banner with **Reconnect**. If it keeps happening: power-cycle the Suito and make sure no other app (Zwift, My E-Training, phone apps) is connected to it.
+
 ## Suito prep (once)
 1. Update firmware with Elite's **Upgrado** app.
 2. Spindown-calibrate in **myETraining**.

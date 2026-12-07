@@ -665,6 +665,7 @@ function onBikeData(d, from) {
   }
   if (d.cadence != null) { R.cadence = d.cadence; R.lastCadT = now; }
   if (from === 'trainer' && d.speed != null) { R.wheel = d.speed; R.wheelT = now; }
+  if (from === 'trainer' && d.resistanceLevel != null) { R.trLevel = d.resistanceLevel; R.trLevelT = now; }
   if (d.hr != null && !HR.connected) { R.hr = d.hr; R.lastHrT = now; }
 }
 function avgPower3s() {
@@ -757,6 +758,7 @@ const BLE = {
     } catch (e) {
       log('Resistance range unreadable (' + (e && e.message || e) + ') — fallback raw 0..100', 'warn');
     }
+    this.ackMode = null; this.silentOk = 0; this.ackFails = 0; this.ackWarned = false;
     // 4. request control + start
     this.ready = false;
     this.enqueue(async () => {
@@ -812,11 +814,12 @@ const BLE = {
   },
 
   // one Control Point write; resolves with result code (or null on timeout)
-  async _cp(bytes) {
+  async _cp(bytes, waitMs) {
     const op = bytes[0];
     let to;
+    const ms = waitMs || 3000;
     const resp = new Promise(res => {
-      to = setTimeout(() => { delete this.waiters[op]; res(null); }, 3000);
+      to = setTimeout(() => { delete this.waiters[op]; res(null); }, ms);
       this.waiters[op] = c => { clearTimeout(to); delete this.waiters[op]; res(c); };
     });
     try {
@@ -825,7 +828,7 @@ const BLE = {
       if (this.cp.writeValueWithResponse) await this.cp.writeValueWithResponse(u8); else await this.cp.writeValue(u8);
     } catch (e) { clearTimeout(to); delete this.waiters[op]; throw e; }
     const code = await resp;
-    if (code === null) log('No response to op 0x' + op.toString(16).padStart(2, '0') + ' within 3 s', 'warn');
+    if (code === null && !(op === 0x04 && this.ackMode === 'data')) log('No response to op 0x' + op.toString(16).padStart(2, '0') + ' within ' + (ms / 1000).toFixed(1) + ' s', 'warn');
     return code;
   },
 
@@ -838,7 +841,7 @@ const BLE = {
     pct = clamp(pct, 0, 100);
     if (this.enc === 'uint8') {
       const raw = clamp(Math.round(pct), 0, 255);
-      return { bytes: [0x04, raw], desc: `uint8 raw=${raw}` };
+      return { bytes: [0x04, raw], raw, desc: `uint8 raw=${raw}` };
     }
     const { min, max, inc } = this.range;
     const lmin = min * 0.1, lmax = max * 0.1;
@@ -848,7 +851,7 @@ const BLE = {
     raw = clamp(raw, Math.min(min, max), Math.max(min, max));
     raw = clamp(raw, -32768, 32767);
     const u = raw & 0xFFFF;
-    return { bytes: [0x04, u & 0xFF, u >> 8], desc: `sint16 raw=${raw} (level ${level.toFixed(1)})` };
+    return { bytes: [0x04, u & 0xFF, u >> 8], raw, desc: `sint16 raw=${raw} (level ${level.toFixed(1)})` };
   },
 
   sendResistance(pct) {
@@ -862,7 +865,9 @@ const BLE = {
     pct = clamp(pct, 0, 100);
     let e = this.encodeRes(pct);
     log(`Resistance ${pct.toFixed(1)}% → ${e.desc}`, 'dim');
-    let code = await this._cp(e.bytes);
+    e.sentAt = performance.now();
+    let code = await this._cp(e.bytes, this.ackMode === 'data' ? 800 : 3000);
+    if (code === null) code = await this._noAck(e, pct);
     if (code === 5) { await this._reRequest(); code = await this._cp(e.bytes); }
     if (code === 3 && this.enc === 'sint16') {
       this.enc = 'uint8'; log('Invalid parameter → switching resistance encoding to uint8', 'warn');
@@ -870,8 +875,52 @@ const BLE = {
       code = await this._cp(e.bytes);
     }
     this.lastResCode = code;
+    if (code === 1 && this.ackMode !== 'data') this.ackFails = 0;
     if (code !== 1 && code !== null) log('Set resistance failed: ' + resName(code), 'err');
     return code;
+  },
+
+  // The trainer did not confirm a resistance command. Work out whether it applied it anyway (its own data stream
+  // reports the resistance level), and if not: re-subscribe to its replies, take control again, restart, retry.
+  async _noAck(e, pct) {
+    if (await this._levelMatches(e, pct)) {
+      this.silentOk = (this.silentOk || 0) + 1;
+      if (this.ackMode !== 'data' && this.silentOk >= 2) {
+        this.ackMode = 'data';
+        log('Trainer applies resistance but does not confirm it — checking its reported level instead (no more 3 s waits)', 'warn');
+      }
+      return 1;
+    }
+    if (this.ackMode === 'data') return 1;          // already known: trainer does not confirm; the level check above is best-effort
+    log('No confirmation from the trainer — re-subscribing to its replies, re-requesting control and retrying', 'warn');
+    try { try { await this.cp.stopNotifications(); } catch (er) {} await this.cp.startNotifications(); } catch (er) { log('Re-subscribe failed: ' + er.message, 'err'); }
+    await this._cp([0x00]); await this._cp([0x07]);
+    e.sentAt = performance.now();
+    const code = await this._cp(e.bytes);
+    if (code === null) {
+      if (await this._levelMatches(e, pct)) { this.ackMode = 'data'; log('Trainer applies resistance without confirming — continuing', 'warn'); return 1; }
+      this.ackFails = (this.ackFails || 0) + 1;
+      if (this.ackFails >= 2 && !this.ackWarned) {
+        this.ackWarned = true;
+        showBanner('The trainer is not answering resistance commands. Tap Reconnect; if it keeps happening, power-cycle the Suito and close other apps that might be connected to it.', 'warn', 'Reconnect',
+          async () => { hideBanner(); this.ackWarned = false; this.ackFails = 0; try { if (this.dev && this.dev.gatt.connected) { this.deliberate = false; this.dev.gatt.disconnect(); } } catch (er) {} });
+      }
+    }
+    return code;
+  },
+  // Does the trainer's own reported resistance level (Indoor Bike Data) now match what we sent? Encodings differ
+  // between trainers, so accept the raw value, raw/10, raw*10 or the percentage. Waits up to 1.2 s for fresh data.
+  async _levelMatches(e, pct) {
+    const sentRaw = e.raw, t0 = performance.now();
+    if (sentRaw == null) return false;
+    while (performance.now() - t0 < 1200) {
+      if (R.trLevel != null && R.trLevelT >= (e.sentAt || t0)) {   // any report since the command went out
+        const L = R.trLevel, cands = [sentRaw, sentRaw / 10, sentRaw * 10, pct];
+        if (cands.some(c => Math.abs(L - c) <= Math.max(1, Math.abs(c) * 0.03))) return true;
+      }
+      await sleep(150);
+    }
+    return false;
   },
 
 };
@@ -1898,6 +1947,8 @@ function runHealthCheck() {
     add(r >= 0.8 ? 'ok' : 'warn', 'Trainer data: ' + r.toFixed(1) + ' packets/s' + (r < 0.8 ? ' — low; move the iPad/PC closer or reduce Bluetooth interference.' : ''));
     add(R.wheel != null && now - (R.wheelT || 0) < 3000 ? 'ok' : 'warn', R.wheel != null && now - (R.wheelT || 0) < 3000 ? 'Wheel speed received (aero uses it).' : 'No wheel speed from the trainer — aero extra is off (base resistance only). Pedal to check.');
     add(BLE.lastResCode === 1 ? 'ok' : BLE.lastResCode == null ? 'info' : 'bad', BLE.lastResCode == null ? 'No resistance command sent yet.' : 'Last resistance command: ' + resName(BLE.lastResCode) + ' (encoding ' + BLE.enc + ').');
+    if (BLE.ackMode === 'data') add('warn', 'The trainer applies resistance but does not send confirmations — AeroRide checks the level it reports instead. Works, but a Suito power-cycle may restore normal replies.');
+    add(R.trLevel != null && now - (R.trLevelT || 0) < 5000 ? 'ok' : 'info', R.trLevel != null && now - (R.trLevelT || 0) < 5000 ? 'Trainer reports resistance level ' + R.trLevel + '.' : 'Trainer is not reporting its resistance level (used to double-check commands).');
     add(BLE.range && !BLE.range.fallback ? 'ok' : 'warn', BLE.range && !BLE.range.fallback ? 'Resistance range read from trainer.' : 'Resistance range not readable — using fallback 0–100.');
     if (DEV.trainer.firmware) add('info', 'Trainer firmware ' + DEV.trainer.firmware + ' — check Elite\'s app for a newer version.');
   }
