@@ -73,6 +73,9 @@ Each resistance command (FTMS op 0x04) normally gets a confirmation from the tra
 2. otherwise re-subscribes to the trainer's replies, re-requests control, restarts and retries;
 3. if it still gets nothing twice, shows one banner with **Reconnect**. If it keeps happening: power-cycle the Suito and make sure no other app (Zwift, My E-Training, phone apps) is connected to it.
 
+## Ride files (no more lost rides)
+**Finish & Save** now stores the ride inside AeroRide on the device *first* (Workout → **Ride files**), and only then clears the recording. On iPad it no longer relies on an automatic download (Bluefy can silently ignore those): the banner's **Save .FIT** button, or the same button in Ride files, opens the share sheet — *Save to Files* or Strava. Rides stay in the list until you delete them (deleting one that was never saved asks first). The ride in progress is also backed up every 30 s; after a crash, refresh or closed tab AeroRide offers **Recover ride**.
+
 ## Suito prep (once)
 1. Update firmware with Elite's **Upgrado** app.
 2. Spindown-calibrate in **myETraining**.

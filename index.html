@@ -227,6 +227,13 @@ canvas#cpPreview{width:100%;display:block;border-radius:12px;border:1px solid va
 #capToast.show{display:block}#capToast.rec{border-color:var(--bad);color:#fecaca}#capToast.soon{border-color:var(--warn)}#capToast.shot{border-color:var(--ok)}
 @media (max-width:900px){.ovgrid{grid-template-columns:1fr}}
 
+/* ---------- ride files ---------- */
+.ride{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.ride:first-child{border-top:0}
+.ride.warn{background:rgba(251,191,36,.08);border:1px solid #7c5a14;border-radius:10px;padding:10px 12px}
+.rmain{display:flex;flex-direction:column;min-width:0}.rmain span{font-size:13px;color:var(--dim)}
+.ride .row{gap:8px}.ride button{min-height:0!important;padding:7px 14px;font-size:13px}
+
 /* ---------- ride media ---------- */
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:4px}
 .mitem2{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
@@ -396,6 +403,12 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     <div class="chead">Laps</div>
     <div class="lapempty" id="wkLapsEmpty">Laps appear here as each step finishes.</div>
     <table id="wkLaps"></table>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="chead">Ride files <span id="ridesSum" style="font-weight:500;letter-spacing:0;text-transform:none"></span></div>
+    <div id="ridesList"></div>
+    <div class="hint" style="margin-top:8px">Every finished ride is kept here on this device until you delete it, and the ride in progress is backed up every 30 s. <b>Save .FIT</b> opens the share sheet — choose <b>Save to Files</b> or Strava.</div>
   </div>
 </section>
 
@@ -1198,7 +1211,7 @@ async function keepAwake(on) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && R.timer.running) keepAwake(true); });
 
-function resetRecording() { rec.pS = rec.pT = rec.cS = rec.cT = 0; act.t = 0; act.pm = 0; act.tr = 0; rec.laps = []; resetWorkoutProgress(); rec.records = []; rec.events = []; rec.startTs = 0; rec.acc = 0; R.dist = 0; R.timer.running = false; R.timer.elapsed = 0; $('btnTimer').textContent = 'Start'; }
+function resetRecording() { clearLive(); rec.pS = rec.pT = rec.cS = rec.cT = 0; act.t = 0; act.pm = 0; act.tr = 0; rec.laps = []; resetWorkoutProgress(); rec.records = []; rec.events = []; rec.startTs = 0; rec.acc = 0; R.dist = 0; R.timer.running = false; R.timer.elapsed = 0; $('btnTimer').textContent = 'Start'; }
 function setTimerRunning(run) {
   if (run === R.timer.running) return;
   R.timer.running = run;
@@ -1206,28 +1219,31 @@ function setTimerRunning(run) {
   rec.events.push({ ts: Date.now(), start: run });
   $('btnTimer').textContent = run ? 'Pause' : 'Resume';
 }
-function finishRide() {
-  if (CAPRUN.armed) { CAPRUN.armed = false; capFinish(); }
+async function finishRide() {
+  const camWasArmed = CAPRUN.armed; CAPRUN.armed = false;
   setTimerRunning(false);
   if (W.active && W.stepT >= 1) endStep();
   W.active = false;
-  if (rec.records.length < 5) { showBanner('Nothing to save yet — start the ride timer and record at least 5 s.', 'warn'); return; }
+  if (rec.records.length < 5) { showBanner('Nothing to save yet — start the ride timer and record at least 5 s.', 'warn'); if (camWasArmed) capFinish(); return; }
   try {
     const { bytes, stats } = buildFit();
-    const d = new Date(rec.records[0].ts), p = x => String(x).padStart(2, '0');
-    const name = `AeroRide_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.fit`;
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
-    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-    log(`Saved ${name}: ${stats.n} s, ${(stats.totalDist / 1000).toFixed(2)} km virtual, avg ${stats.avgP} W, max ${stats.maxP} W (${bytes.length} bytes)`);
-    let shareFn = null;
-    try {
-      const file = new File([bytes], name, { type: 'application/octet-stream' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) shareFn = () => navigator.share({ files: [file], title: name }).catch(() => {});
-    } catch (e) {}
-    showBanner(`Ride saved as ${name} (${IS_IOS ? 'Files app → Downloads' : 'check your Downloads folder'}). Upload it to Strava / Garmin Connect.`, '', shareFn ? 'Share / Save to Files' : null, shareFn);
+    const name = fitNameFor(rec.records[0].ts);
+    const ride = { id: Date.now(), name, ts: rec.records[0].ts, blob: new Blob([bytes], { type: 'application/octet-stream' }),
+                   secs: stats.n, km: stats.totalDist / 1000, avgP: stats.avgP, maxP: stats.maxP, workout: W.name || '' };
+    const stored = await storeRide(ride);                 // 1) keep it on this device before anything else
+    log(`Ride stored: ${name}: ${stats.n} s, ${(stats.totalDist / 1000).toFixed(2)} km virtual, avg ${stats.avgP} W, max ${stats.maxP} W (${bytes.length} bytes)${stored ? '' : ' — NOT in device storage, save it now'}`, stored ? 'rx' : 'err');
+    if (!IS_IOS) {                                         // desktop browsers download reliably; iPad uses the share sheet button
+      const url = URL.createObjectURL(ride.blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+    RIDES.bannerHold = performance.now() + 120000;          // other banners append to this one instead of replacing it
+    showBanner((stored ? '✔ Ride kept in AeroRide (Workout → Ride files). ' : '⚠ Could not store the ride on this device — save it now! ') +
+               (IS_IOS ? 'Tap Save .FIT to put it in Files or share it to Strava.' : 'Downloaded ' + name + ' — also kept in Ride files.'),
+               stored ? '' : 'bad', 'Save .FIT', () => saveRideFile(ride));
+    if (stored) await clearLive();
     resetRecording();
-  } catch (e) { log('FIT export failed: ' + e.message, 'err'); showBanner('FIT export failed: ' + e.message, 'bad'); }
+  } catch (e) { log('FIT export failed: ' + e.message, 'err'); showBanner('FIT export failed: ' + e.message + ' — the ride is still in memory; do not close the page.', 'bad'); }
+  if (camWasArmed) capFinish();
 }
 
 const activeSrc = () => (BLE.ready && !BLE.calibrating) ? BLE : null;   // no resistance writes during spin-down
@@ -1263,6 +1279,7 @@ function tick() {
       if (wp != null) { rec.pS = (rec.pS || 0) + wp * dt; rec.pT = (rec.pT || 0) + dt; }
       if (cd != null) { rec.cS = (rec.cS || 0) + cd * dt; rec.cT = (rec.cT || 0) + dt; } }
     while (rec.acc >= 1) { rec.acc -= 1; pushRecord(); }
+    backupLive();
     if (W.active) tickWorkout(dt, now);
     capTick(now);
     if (PM.connected && crankFresh(now) && cmp.tr.length && now - cmp.tr[cmp.tr.length - 1].t < 3000) {
@@ -1391,6 +1408,7 @@ function initUI() {
   initCapture();
   initCamera();
   initMedia();
+  initRides();
   initLock();
   initNav();
   syncControls();
@@ -2587,15 +2605,15 @@ const IDB = {
   open() {
     if (this.db) return Promise.resolve(this.db);
     return new Promise((res, rej) => {
-      const r = indexedDB.open('aeroride-media', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('m', { keyPath: 'id' });
+      const r = indexedDB.open('aeroride-media', 2);
+      r.onupgradeneeded = () => { const db = r.result; ['m', 'rides', 'live'].forEach(n => { if (!db.objectStoreNames.contains(n)) db.createObjectStore(n, { keyPath: 'id' }); }); };
       r.onsuccess = () => { this.db = r.result; res(this.db); };
       r.onerror = () => rej(r.error);
     });
   },
-  async run(mode, fn) {
-    const db = await this.open();
-    return new Promise((res, rej) => { const tx = db.transaction('m', mode), st = tx.objectStore('m'), q = fn(st); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); });
+  async run(mode, fn, store) {
+    const db = await this.open(), sn = store || 'm';
+    return new Promise((res, rej) => { const tx = db.transaction(sn, mode), st = tx.objectStore(sn), q = fn(st); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); });
   },
   put(it) { return this.run('readwrite', st => st.put({ id: it.id, kind: it.kind, name: it.name, ts: it.ts, label: it.label, blob: it.blob })).catch(e => log('Could not keep media on device: ' + e.message, 'warn')); },
   del(id) { return this.run('readwrite', st => st.delete(id)).catch(() => {}); },
@@ -2673,7 +2691,9 @@ async function capFinish() {
   while (RECV.busy) await sleep(250);
   try { if (CAM.on && !pageOn('capture')) camStop(); } catch (e) { log('Camera stop: ' + e.message, 'warn'); }
   const n = MEDIA.items.length;
-  if (n) showBanner('📸 ' + n + ' photo' + (n === 1 ? '' : 's') + '/video' + (n === 1 ? '' : 's') + ' from your ride are kept in AeroRide.', '', 'Save to device', saveAllMedia);
+  if (!n) return;
+  if (performance.now() < RIDES.bannerHold && $('banner').classList.contains('show')) { $('bannerMsg').textContent += '  ·  ' + n + ' photo/video' + (n === 1 ? '' : 's') + ' kept too: Capture → Photos & videos.'; return; }
+  showBanner('📸 ' + n + ' photo' + (n === 1 ? '' : 's') + '/video' + (n === 1 ? '' : 's') + ' from your ride are kept in AeroRide.', '', 'Save to device', saveAllMedia);
 }
 async function shareOrDownload(items) {
   const files = items.map(it => new File([it.blob], it.name, { type: it.blob.type || (it.kind === 'photo' ? 'image/jpeg' : 'video/mp4') }));
@@ -2722,6 +2742,85 @@ function initMedia() {
   });
   $('mediaSnap').onclick = async () => { if (!camReady()) { showBanner('Turn the camera on first (Test camera, or start a workout with a capture plan).', 'warn'); return; } await takePhoto(null); };
   loadMedia();
+}
+
+/* ============================================================
+   Ride files: every finished ride is stored on the device (IndexedDB) BEFORE anything else,
+   the ride in progress is backed up every 30 s, and nothing is wiped until it is stored.
+   ============================================================ */
+const RIDES = { list: [], bannerHold: 0, backupBusy: false, lastBackup: 0, pendingBackup: null };
+async function loadRides() {
+  const rows = await IDB.run('readonly', st => st.getAll(), 'rides').catch(() => null);
+  if (Array.isArray(rows)) RIDES.list = rows.sort((a, b) => b.ts - a.ts);
+  const live = await IDB.run('readonly', st => st.get('current'), 'live').catch(() => null);
+  RIDES.pendingBackup = live && live.records && live.records.length >= 5 ? live : null;
+  if (RIDES.pendingBackup) {
+    const b = RIDES.pendingBackup, mins = Math.round(b.records.length / 60);
+    showBanner('An unsaved ride from ' + new Date(b.records[0].ts).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' (' + mins + ' min) was found on this iPad.', 'warn', 'Recover ride', recoverBackup);
+    log('Found an unsaved ride backup (' + b.records.length + ' s)', 'warn');
+  }
+  renderRides();
+}
+/* backup of the ride in progress (records, laps, events) — survives a refresh, crash or closed tab */
+async function backupLive(force) {
+  if (RIDES.backupBusy || rec.records.length < 5) return;
+  const n = performance.now(); if (!force && n - RIDES.lastBackup < 30000) return;
+  RIDES.backupBusy = true; RIDES.lastBackup = n;
+  try {
+    await IDB.run('readwrite', st => st.put({ id: 'current', savedAt: Date.now(), records: rec.records, laps: rec.laps, events: rec.events,
+      workout: W.name || '', elapsed: R.timer.elapsed, dist: R.dist }), 'live');
+  } catch (e) { /* storage not available (e.g. preview) — the in-memory ride is still there */ }
+  RIDES.backupBusy = false;
+}
+const clearLive = () => IDB.run('readwrite', st => st.delete('current'), 'live').catch(() => {});
+async function recoverBackup() {
+  const b = RIDES.pendingBackup; if (!b) return;
+  if (rec.records.length >= 5 && !confirm('A ride is already recorded in this session. Replace it with the recovered one? (The current one will be saved first.)')) return;
+  if (rec.records.length >= 5) await finishRide();
+  rec.records = b.records; rec.laps = b.laps || []; rec.events = b.events || []; R.timer.elapsed = b.elapsed || b.records.length; R.dist = b.dist || 0;
+  RIDES.pendingBackup = null; hideBanner();
+  log('Recovered ride backup: ' + b.records.length + ' s', 'rx');
+  await finishRide();
+}
+function fitNameFor(ts) { const d = new Date(ts), p = x => String(x).padStart(2, '0'); return `AeroRide_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.fit`; }
+async function storeRide(ride) {
+  RIDES.list.unshift(ride); renderRides();
+  try { await IDB.run('readwrite', st => st.put(ride), 'rides'); return true; }
+  catch (e) { log('Could not store the ride on this device (' + e.message + ') — save it now from the banner', 'err'); return false; }
+}
+async function saveRideFile(ride) {
+  const it = { blob: ride.blob, name: ride.name, kind: 'fit' };
+  const ok = await shareOrDownload([it]);
+  if (ok) { ride.exported = Date.now(); IDB.run('readwrite', st => st.put(ride), 'rides').catch(() => {}); renderRides(); }
+}
+function renderRides() {
+  const el = $('ridesList'); if (!el) return;
+  $('ridesSum').textContent = RIDES.list.length ? '· ' + RIDES.list.length + ' kept on this device' : '';
+  const b = RIDES.pendingBackup;
+  const backupRow = b ? '<div class="ride warn"><div class="rmain"><b>⚠ Unsaved ride backup</b><span>' + new Date(b.records[0].ts).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' · ' + fmtTime(b.records.length) + '</span></div>' +
+    '<div class="row"><button data-rrec="1" class="primary">Recover</button><button data-rdisc="1" class="cpdel" style="margin-left:0">Discard</button></div></div>' : '';
+  el.innerHTML = backupRow + (RIDES.list.length ? RIDES.list.map(r => {
+    const d = new Date(r.ts);
+    return '<div class="ride" data-rid="' + r.id + '"><div class="rmain"><b>' + escH(r.workout || 'Ride') + '</b><span>' +
+      d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) +
+      ' · ' + fmtTime(r.secs) + ' · ' + (r.avgP != null && r.avgP !== 0xFFFF ? r.avgP + ' W avg' : '--') + ' · ' + (r.km || 0).toFixed(1) + ' km' + (r.exported ? ' · <span style="color:var(--ok)">saved ✔</span>' : ' · <span style="color:var(--warn)">not saved to device yet</span>') + '</span></div>' +
+      '<div class="row"><button data-rsave="1" class="primary">Save .FIT</button><button data-rdel="1" class="cpdel" style="margin-left:0">Delete</button></div></div>';
+  }).join('') : (b ? '' : '<div class="hint">Finished rides appear here and stay on this device until you delete them.</div>'));
+}
+function initRides() {
+  $('ridesList').addEventListener('click', async e => {
+    if (e.target.dataset.rrec) return recoverBackup();
+    if (e.target.dataset.rdisc) { if (!confirm('Discard the unsaved ride backup? This cannot be undone.')) return; RIDES.pendingBackup = null; await clearLive(); hideBanner(); renderRides(); return; }
+    const row = e.target.closest('[data-rid]'); if (!row) return;
+    const r = RIDES.list.find(x => String(x.id) === row.dataset.rid); if (!r) return;
+    if (e.target.dataset.rsave) saveRideFile(r);
+    if (e.target.dataset.rdel) {
+      if (!r.exported && !confirm('This ride has not been saved to the device yet. Delete it anyway? This cannot be undone.')) return;
+      if (r.exported && !confirm('Delete this ride from AeroRide? (Copies you already saved are not affected.)')) return;
+      RIDES.list = RIDES.list.filter(x => x !== r); await IDB.run('readwrite', st => st.delete(r.id), 'rides').catch(() => {}); renderRides();
+    }
+  });
+  loadRides();
 }
 
 /* ---------- Chart ---------- */
