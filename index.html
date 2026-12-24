@@ -227,11 +227,19 @@ canvas#cpPreview{width:100%;display:block;border-radius:12px;border:1px solid va
 #capToast.show{display:block}#capToast.rec{border-color:var(--bad);color:#fecaca}#capToast.soon{border-color:var(--warn)}#capToast.shot{border-color:var(--ok)}
 @media (max-width:900px){.ovgrid{grid-template-columns:1fr}}
 
+/* ---------- base resistance buttons ---------- */
+.basebtns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.basebtns button{font-size:22px;font-weight:800;min-height:56px;padding:8px 0}
+.basepre{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px}
+.basepre button{font-size:14px;min-height:42px;padding:6px 0}
+.basepre button.on{background:#1d4ed8;border-color:#3b82f6;color:#fff}
+
 /* ---------- ride files ---------- */
 .ride{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
 .ride:first-child{border-top:0}
 .ride.warn{background:rgba(251,191,36,.08);border:1px solid #7c5a14;border-radius:10px;padding:10px 12px}
 .rmain{display:flex;flex-direction:column;min-width:0}.rmain span{font-size:13px;color:var(--dim)}
+.vers{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0 10px}.vers button{min-height:0!important;padding:5px 10px;font-size:12px}
 .ride .row{gap:8px}.ride button{min-height:0!important;padding:7px 14px;font-size:13px}
 
 /* ---------- ride media ---------- */
@@ -487,7 +495,14 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   <div class="ctlgrid">
     <div class="card">
       <div class="chead">Resistance</div>
-      <div class="ctl"><label><span>Base resistance</span><b id="vBase">6%</b></label><input type="range" id="base" min="0" max="100" step="1"><div class="hint">↑ / ↓ keys change base by 1 % on any page</div></div>
+      <div class="ctl"><label><span>Base resistance</span><b id="vBase">6%</b></label>
+        <div class="basebtns" id="baseBtns">
+          <button data-bd="-5">−5</button><button data-bd="-1">−1</button><button data-bd="1">+1</button><button data-bd="5">+5</button>
+        </div>
+        <div class="basepre" id="basePre">
+          <button data-bv="0">0%</button><button data-bv="5">5%</button><button data-bv="10">10%</button><button data-bv="15">15%</button><button data-bv="20">20%</button><button data-bv="30">30%</button>
+        </div>
+        <div class="hint">↑ / ↓ keys change base by 1 % on any page</div></div>
       <div class="ctl" id="aeroCtl"><label><span>Aero strength (extra % at 50 km/h)</span><b id="vAero">10%</b></label><input type="range" id="aero" min="0" max="40" step="1"></div>
       <div class="row">
         <div class="ctl"><label><span>Starts above</span><b id="vAStart" style="font-size:20px">30 km/h</b></label><input type="range" id="aStart" min="0" max="45" step="1"></div>
@@ -1383,7 +1398,8 @@ function hideBanner() { $('banner').className = ''; }
 $('bannerBtn').onclick = () => { if (bannerAction) bannerAction(); };
 
 function syncControls() {
-  $('base').value = S.base; $('vBase').textContent = S.base.toFixed(0) + '%';
+  $('vBase').textContent = S.base.toFixed(0) + '%';
+  document.querySelectorAll('#basePre [data-bv]').forEach(b => b.classList.toggle('on', +b.dataset.bv === Math.round(S.base)));
   $('aero').value = S.aero; $('vAero').textContent = S.aero + '%';
   $('wind').value = S.wind; $('mass').value = S.mass; $('cda').value = S.cda; $('crr').value = S.crr;
   const ax = k => k <= S.aStart ? 0 : Math.min(S.aMax, S.aero * (k - S.aStart) / Math.max(5, 50 - S.aStart));
@@ -1413,7 +1429,8 @@ function initUI() {
   initNav();
   syncControls();
 
-  $('base').addEventListener('input', e => { S.base = +e.target.value; saveSettings(); syncControls(); });
+  $('baseBtns').addEventListener('click', e => { const b = e.target.closest('[data-bd]'); if (b) adjustBase(+b.dataset.bd); });
+  $('basePre').addEventListener('click', e => { const b = e.target.closest('[data-bv]'); if (b) { S.base = +b.dataset.bv; saveSettings(); syncControls(); } });
   $('aero').addEventListener('input', e => { S.aero = +e.target.value; saveSettings(); syncControls(); });
   $('aStart').addEventListener('input', e => { S.aStart = +e.target.value; saveSettings(); syncControls(); });
   $('aMax').addEventListener('input', e => { S.aMax = +e.target.value; saveSettings(); syncControls(); });
@@ -2748,40 +2765,76 @@ function initMedia() {
    Ride files: every finished ride is stored on the device (IndexedDB) BEFORE anything else,
    the ride in progress is backed up every 30 s, and nothing is wiped until it is stored.
    ============================================================ */
-const RIDES = { list: [], bannerHold: 0, backupBusy: false, lastBackup: 0, pendingBackup: null };
+const RIDES = { list: [], bannerHold: 0, backupBusy: false, lastBackup: 0, lastVersion: 0, pendingBackup: null, versions: [] };
+const BACKUP_EVERY = 10000, VERSION_EVERY = 300000, VERSIONS_KEPT = 6;
 async function loadRides() {
   const rows = await IDB.run('readonly', st => st.getAll(), 'rides').catch(() => null);
   if (Array.isArray(rows)) RIDES.list = rows.sort((a, b) => b.ts - a.ts);
-  const live = await IDB.run('readonly', st => st.get('current'), 'live').catch(() => null);
-  RIDES.pendingBackup = live && live.records && live.records.length >= 5 ? live : null;
+  const live = await IDB.run('readonly', st => st.getAll(), 'live').catch(() => []) || [];
+  const ok = x => x && x.records && x.records.length >= 5;
+  RIDES.pendingBackup = live.find(x => x.id === 'current' && ok(x)) || null;
+  RIDES.versions = live.filter(x => x.id !== 'current' && ok(x)).sort((a, b) => b.savedAt - a.savedAt);
+  if (!RIDES.pendingBackup && RIDES.versions.length) RIDES.pendingBackup = RIDES.versions[0];
   if (RIDES.pendingBackup) {
-    const b = RIDES.pendingBackup, mins = Math.round(b.records.length / 60);
-    showBanner('An unsaved ride from ' + new Date(b.records[0].ts).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' (' + mins + ' min) was found on this iPad.', 'warn', 'Recover ride', recoverBackup);
-    log('Found an unsaved ride backup (' + b.records.length + ' s)', 'warn');
+    const b = RIDES.pendingBackup;
+    showBanner('Your ride from ' + new Date(b.records[0].ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) + ' (' + fmtTime(b.elapsed || b.records.length) + ') was not finished — it is safe.', 'warn', 'Resume ride', () => resumeBackup(b));
+    log('Found an unfinished ride backup (' + b.records.length + ' s, ' + RIDES.versions.length + ' earlier version(s))', 'warn');
   }
   renderRides();
 }
-/* backup of the ride in progress (records, laps, events) — survives a refresh, crash or closed tab */
+/* everything needed to carry on: recording + workout position */
+function liveSnapshot(id) {
+  return { id, savedAt: Date.now(), records: rec.records, laps: rec.laps, events: rec.events, elapsed: R.timer.elapsed, dist: R.dist,
+    workout: W.name || '',
+    wk: W.steps.length ? { name: W.name, steps: W.steps, idx: W.idx, active: W.active, done: W.done, laps: W.laps, stepT: W.stepT, stepD: W.stepD,
+                           psum: W.psum, pT: W.pT, csum: W.csum, cT: W.cT, maxP: W.maxP } : null };
+}
 async function backupLive(force) {
   if (RIDES.backupBusy || rec.records.length < 5) return;
-  const n = performance.now(); if (!force && n - RIDES.lastBackup < 30000) return;
+  const n = performance.now(); if (!force && n - RIDES.lastBackup < BACKUP_EVERY) return;
   RIDES.backupBusy = true; RIDES.lastBackup = n;
   try {
-    await IDB.run('readwrite', st => st.put({ id: 'current', savedAt: Date.now(), records: rec.records, laps: rec.laps, events: rec.events,
-      workout: W.name || '', elapsed: R.timer.elapsed, dist: R.dist }), 'live');
+    await IDB.run('readwrite', st => st.put(liveSnapshot('current')), 'live');
+    if (n - RIDES.lastVersion >= VERSION_EVERY) {                       // a kept version every 5 min (last 6 = 30 min of history)
+      RIDES.lastVersion = n;
+      await IDB.run('readwrite', st => st.put(liveSnapshot('v-' + Date.now())), 'live');
+      const all = await IDB.run('readonly', st => st.getAllKeys(), 'live');
+      const vs = (all || []).filter(k => String(k).startsWith('v-')).sort().reverse();
+      for (const k of vs.slice(VERSIONS_KEPT)) await IDB.run('readwrite', st => st.delete(k), 'live');
+    }
   } catch (e) { /* storage not available (e.g. preview) — the in-memory ride is still there */ }
   RIDES.backupBusy = false;
 }
-const clearLive = () => IDB.run('readwrite', st => st.delete('current'), 'live').catch(() => {});
-async function recoverBackup() {
-  const b = RIDES.pendingBackup; if (!b) return;
-  if (rec.records.length >= 5 && !confirm('A ride is already recorded in this session. Replace it with the recovered one? (The current one will be saved first.)')) return;
+// save immediately when the page is hidden / about to go away (refresh, app switch, closing the tab)
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') backupLive(true); });
+window.addEventListener('pagehide', () => backupLive(true));
+const clearLive = () => IDB.run('readwrite', st => st.clear(), 'live').then(() => { RIDES.versions = []; }).catch(() => {});
+/* put a backup back into the app so the ride continues (or can be finished) */
+async function resumeBackup(b) {
+  if (!b) return;
+  if (rec.records.length >= 5 && !confirm('A ride is already recorded in this session. Replace it with the backup? (The current one will be saved to Ride files first.)')) return;
   if (rec.records.length >= 5) await finishRide();
   rec.records = b.records; rec.laps = b.laps || []; rec.events = b.events || []; R.timer.elapsed = b.elapsed || b.records.length; R.dist = b.dist || 0;
-  RIDES.pendingBackup = null; hideBanner();
-  log('Recovered ride backup: ' + b.records.length + ' s', 'rx');
-  await finishRide();
+  R.timer.running = false; rec.acc = 0;
+  const k = b.wk;
+  if (k && k.steps && k.steps.length) {
+    W.name = k.name; W.steps = k.steps; W.idx = k.idx || 0; W.laps = k.laps || []; W.lastLap = W.laps[W.laps.length - 1] || null; W.shownLaps = -1;
+    W.stepT = k.stepT || 0; W.stepD = k.stepD || 0; W.psum = k.psum || 0; W.pT = k.pT || 0; W.csum = k.csum || 0; W.cT = k.cT || 0; W.maxP = k.maxP || 0;
+    W.lapStartTs = Date.now(); W.active = !!k.active; W.done = !!k.done; W.cd = -1;
+    if (W.active) {                                   // re-arm the capture plan from where the ride got to
+      CAPRUN.evs = buildCaptures();
+      CAPRUN.fired = new Set(CAPRUN.evs.filter(e => e.step < W.idx || (e.step === W.idx && e.off <= W.stepT)).map(e => e.step + '|' + e.off + '|' + e.kind));
+      CAPRUN.armed = CAPRUN.evs.length > 0;
+    }
+    renderZoneLegend();
+  }
+  RIDES.pendingBackup = null; renderRides();
+  $('btnTimer').textContent = 'Resume'; showPage('workout');
+  showBanner('✔ Ride restored at ' + fmtTime(R.timer.elapsed) + (W.active ? ' (step ' + (W.idx + 1) + ' of ' + W.steps.length + ')' : '') + '. Reconnect your trainer/sensors, then tap Resume to carry on — or Finish & Save.', '');
+  log('Ride restored from backup: ' + b.records.length + ' s' + (W.active ? ', workout step ' + (W.idx + 1) : ''), 'rx');
+  backupLive(true);
 }
+async function recoverBackup() { return resumeBackup(RIDES.pendingBackup); }
 function fitNameFor(ts) { const d = new Date(ts), p = x => String(x).padStart(2, '0'); return `AeroRide_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.fit`; }
 async function storeRide(ride) {
   RIDES.list.unshift(ride); renderRides();
@@ -2797,8 +2850,10 @@ function renderRides() {
   const el = $('ridesList'); if (!el) return;
   $('ridesSum').textContent = RIDES.list.length ? '· ' + RIDES.list.length + ' kept on this device' : '';
   const b = RIDES.pendingBackup;
-  const backupRow = b ? '<div class="ride warn"><div class="rmain"><b>⚠ Unsaved ride backup</b><span>' + new Date(b.records[0].ts).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' · ' + fmtTime(b.records.length) + '</span></div>' +
-    '<div class="row"><button data-rrec="1" class="primary">Recover</button><button data-rdisc="1" class="cpdel" style="margin-left:0">Discard</button></div></div>' : '';
+  const tm = x => new Date(x.savedAt || x.records[x.records.length - 1].ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  const backupRow = b ? '<div class="ride warn"><div class="rmain"><b>⚠ Unfinished ride (backed up ' + tm(b) + ')</b><span>Started ' + new Date(b.records[0].ts).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' · ' + fmtTime(b.elapsed || b.records.length) + (b.wk && b.wk.active ? ' · step ' + (b.wk.idx + 1) + '/' + b.wk.steps.length : '') + '</span></div>' +
+    '<div class="row"><button data-rrec="1" class="primary">Resume</button><button data-rdisc="1" class="cpdel" style="margin-left:0">Discard</button></div></div>' +
+    (RIDES.versions.length ? '<div class="vers"><span class="hint">Earlier versions:</span>' + RIDES.versions.map((v, i) => '<button data-rver="' + i + '">' + tm(v) + ' · ' + fmtTime(v.elapsed || v.records.length) + '</button>').join('') + '</div>' : '') : '';
   el.innerHTML = backupRow + (RIDES.list.length ? RIDES.list.map(r => {
     const d = new Date(r.ts);
     return '<div class="ride" data-rid="' + r.id + '"><div class="rmain"><b>' + escH(r.workout || 'Ride') + '</b><span>' +
@@ -2810,7 +2865,8 @@ function renderRides() {
 function initRides() {
   $('ridesList').addEventListener('click', async e => {
     if (e.target.dataset.rrec) return recoverBackup();
-    if (e.target.dataset.rdisc) { if (!confirm('Discard the unsaved ride backup? This cannot be undone.')) return; RIDES.pendingBackup = null; await clearLive(); hideBanner(); renderRides(); return; }
+    if (e.target.dataset.rver != null) { const v = RIDES.versions[+e.target.dataset.rver]; if (v && confirm('Restore the version from ' + new Date(v.savedAt).toLocaleTimeString() + ' (' + fmtTime(v.elapsed || v.records.length) + ')? Anything recorded after it is not included.')) resumeBackup(v); return; }
+    if (e.target.dataset.rdisc) { if (!confirm('Discard the unfinished ride and all its backup versions? This cannot be undone.')) return; RIDES.pendingBackup = null; await clearLive(); hideBanner(); renderRides(); return; }
     const row = e.target.closest('[data-rid]'); if (!row) return;
     const r = RIDES.list.find(x => String(x.id) === row.dataset.rid); if (!r) return;
     if (e.target.dataset.rsave) saveRideFile(r);
