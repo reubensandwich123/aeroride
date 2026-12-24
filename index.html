@@ -1450,7 +1450,11 @@ function initUI() {
   }));
   $('btnReset').onclick =() => { S = Object.assign({}, DEFAULTS); saveSettings(); ctl.cur = S.base; syncControls(); };
 
-  $('btnTimer').onclick = () => setTimerRunning(!R.timer.running);
+  $('btnTimer').onclick = () => {
+    // resuming a restored workout: this tap also restarts the camera for the remaining capture points
+    if (!R.timer.running && W.active && CAPRUN.armed && camSrc() !== 'ext' && !CAM.on) camStart();
+    setTimerRunning(!R.timer.running);
+  };
   $('btnTimerReset').onclick = () => {
     if (rec.records.length >= 5 && !confirm('Discard the recorded ride without saving?')) return;
     resetRecording();
