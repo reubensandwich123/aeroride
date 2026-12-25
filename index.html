@@ -486,12 +486,6 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 
 <!-- ===================== CONTROLS ===================== -->
 <section id="page-controls" class="page">
-  <div class="card" style="margin-bottom:14px">
-    <div class="chead">Power zones <span class="sp"></span><span class="seg" id="zMode"><button data-m="pct">% of FTP</button><button data-m="w">Watts</button></span></div>
-    <p class="svcp">These colour the workout graph, the capture timeline and the overlay (each step is coloured by the zone of its target midpoint). FTP: <b id="zFtp"></b> W — change it on the Workout page and %-based zones follow. Saved on this device, so they stay after refreshing.</p>
-    <div style="overflow-x:auto"><table class="ztable" id="zTable"></table></div>
-    <div class="row" style="margin-top:10px"><button id="zAdd">+ Add zone</button><button id="zReset">Reset to 7 standard zones</button></div>
-  </div>
   <div class="ctlgrid">
     <div class="card">
       <div class="chead">Resistance</div>
@@ -559,6 +553,12 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 
       <button id="btnReset">Reset settings</button>
     </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="chead">Power zones <span class="sp"></span><span class="seg" id="zMode"><button data-m="pct">% of FTP</button><button data-m="w">Watts</button></span></div>
+    <p class="svcp">These colour the workout graph, the capture timeline and the overlay (each step is coloured by the zone of its target midpoint). FTP: <b id="zFtp"></b> W — change it on the Workout page and %-based zones follow. Saved on this device, so they stay after refreshing.</p>
+    <div style="overflow-x:auto"><table class="ztable" id="zTable"></table></div>
+    <div class="row" style="margin-top:10px"><button id="zAdd">+ Add zone</button><button id="zReset">Reset to 7 standard zones</button></div>
   </div>
 </section>
 
